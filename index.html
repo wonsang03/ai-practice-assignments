@@ -56,6 +56,8 @@
     .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
     .note { margin: 0; font-size: .85rem; color: var(--muted); }
     .note.warn { color: var(--warn); }
+    .section-title { margin: 32px 0 12px; font-size: 1.2rem; letter-spacing: -.02em; }
+    .card.feature { grid-column: 1 / -1; border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
     footer { margin-top: 32px; font-size: .85rem; color: var(--muted); }
     footer a { color: inherit; }
   </style>
@@ -121,6 +123,23 @@
         <a class="btn" href="https://github.com/wonsang03/ai-practice-assignments/tree/main/Study-04">설명서</a>
       </div>
       <p class="note warn" id="study04-note">API 키가 필요한 앱이라 Streamlit Cloud에 따로 배포합니다. 접속 비밀번호는 과제 제출 시 함께 안내합니다.</p>
+    </article>
+  </section>
+
+  <h2 class="section-title">프로젝트</h2>
+  <section class="grid">
+    <article class="card feature">
+      <div class="top">
+        <span class="icon"><svg viewBox="0 0 24 24"><path d="M3 9l9-6 9 6v11H3z"/><path d="M3 9l9 5 9-5M12 14v6"/></svg></span>
+        <div><h2>방로그 스캔</h2><p class="week">Project · 방 스캔 → 도면·가구 → 촬영 핀 → 3D</p></div>
+      </div>
+      <p class="desc">방 가운데에서 휴대폰으로 360° 한 바퀴를 찍으면(또는 360° 사진을 올리면) 방 모서리와 가구를 찾아 도면을 그리고, 방 전체가 빠짐없이 담기는 촬영 자리(핀)를 계산해 사진을 입힌 3D로 보여 줍니다. AI(HorizonNet·BAZE)는 처음 추정만 하고, 파노라마와 도면에서 직접 보정합니다.</p>
+      <ul class="tags"><li>360° 이어 붙이기</li><li>방 구조 AI</li><li>도면 편집</li><li>촬영 핀 계산</li><li>three.js 3D</li></ul>
+      <div class="actions">
+        <a class="btn primary" href="Project/web/">바로 실행</a>
+        <a class="btn" href="https://github.com/wonsang03/ai-practice-assignments/tree/main/Project">설명서</a>
+      </div>
+      <p class="note">예시 방(합성)으로 바로 해 볼 수 있어요. 휴대폰으로 열면 앱 안에서 360° 촬영도 됩니다. AI 자동 추정은 내 PC에서 AI 서버를 켜야 쓸 수 있어요.</p>
     </article>
   </section>
 

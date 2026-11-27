@@ -1,0 +1,15 @@
+# Created: 2026-11-27
+# API 키 — 절대 올리지 않는다
+.env
+.env.*
+!.env.example
+
+# 모델 가중치(약 135MB) — python download_weights.py로 받는다
+models/*.pth
+models/*.part
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/

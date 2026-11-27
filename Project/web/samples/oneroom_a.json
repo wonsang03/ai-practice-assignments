@@ -1,0 +1,121 @@
+{
+  "format": "banglog-room",
+  "version": 1,
+  "units": "m",
+  "camera": {
+    "height": 1.4
+  },
+  "ceilingHeight": 2.4,
+  "corners": [
+    [
+      -1.4,
+      1.7
+    ],
+    [
+      1.9,
+      1.7
+    ],
+    [
+      1.9,
+      -2.9
+    ],
+    [
+      -1.4,
+      -2.9
+    ]
+  ],
+  "openings": [
+    {
+      "id": "o1",
+      "type": "door",
+      "wall": 2,
+      "offset": 0.25,
+      "width": 0.9,
+      "height": 2.05,
+      "sill": 0,
+      "hinge": "start"
+    },
+    {
+      "id": "o2",
+      "type": "window",
+      "wall": 0,
+      "offset": 0.9,
+      "width": 1.5,
+      "height": 1.2,
+      "sill": 0.9
+    }
+  ],
+  "furniture": [
+    {
+      "id": "f1",
+      "type": "bed",
+      "label": "침대",
+      "x": 1.33,
+      "y": 0.6,
+      "w": 2.0,
+      "d": 1.1,
+      "h": 0.5,
+      "rot": 1.5708
+    },
+    {
+      "id": "f2",
+      "type": "desk",
+      "label": "책상",
+      "x": -0.35,
+      "y": 1.38,
+      "w": 1.2,
+      "d": 0.6,
+      "h": 0.75,
+      "rot": 0.0
+    },
+    {
+      "id": "f3",
+      "type": "chair",
+      "label": "의자",
+      "x": -0.45,
+      "y": 0.72,
+      "w": 0.5,
+      "d": 0.5,
+      "h": 0.9,
+      "rot": 0.4
+    },
+    {
+      "id": "f4",
+      "type": "wardrobe",
+      "label": "옷장",
+      "x": 1.58,
+      "y": -1.25,
+      "w": 1.0,
+      "d": 0.6,
+      "h": 2.0,
+      "rot": 1.5708
+    },
+    {
+      "id": "f5",
+      "type": "kitchen",
+      "label": "주방(싱크대)",
+      "x": -1.08,
+      "y": -2.0,
+      "w": 1.6,
+      "d": 0.6,
+      "h": 0.9,
+      "rot": -1.5708
+    },
+    {
+      "id": "f6",
+      "type": "fridge",
+      "label": "냉장고",
+      "x": -1.055,
+      "y": -0.82,
+      "w": 0.6,
+      "d": 0.65,
+      "h": 1.6,
+      "rot": -1.5708
+    }
+  ],
+  "pano": {
+    "width": 2048,
+    "height": 1024,
+    "source": "synthetic"
+  }
+}

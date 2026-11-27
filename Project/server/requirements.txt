@@ -1,0 +1,21 @@
+# Created: 2026-11-27
+# 설치: pip install -r requirements.txt   (Python 3.10 이상, 확인한 환경: Python 3.13.3)
+
+# 웹 서버
+flask>=3.0
+
+# 방 모서리(HorizonNet). CPU만 써도 된다. CPU 전용 torch가 필요하면:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+torch>=2.0
+torchvision>=0.15
+numpy>=1.24
+scipy>=1.10
+scikit-learn>=1.2
+shapely>=2.0
+
+# 사진 읽기·줄이기
+pillow>=10.1
+
+# BAZE API 호출과 .env 읽기
+requests>=2.31
+python-dotenv>=1.0

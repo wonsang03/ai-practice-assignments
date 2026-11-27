@@ -1,0 +1,105 @@
+{
+  "format": "banglog-room",
+  "version": 1,
+  "units": "m",
+  "camera": {
+    "height": 1.4
+  },
+  "ceilingHeight": 2.5,
+  "corners": [
+    [
+      -1.1,
+      3.9
+    ],
+    [
+      1.4,
+      3.9
+    ],
+    [
+      1.4,
+      1.1
+    ],
+    [
+      3.9,
+      1.1
+    ],
+    [
+      3.9,
+      -1.3
+    ],
+    [
+      -1.1,
+      -1.3
+    ]
+  ],
+  "openings": [
+    {
+      "id": "o1",
+      "type": "door",
+      "wall": 4,
+      "offset": 3.75,
+      "width": 0.9,
+      "height": 2.05,
+      "sill": 0,
+      "hinge": "end"
+    },
+    {
+      "id": "o2",
+      "type": "window",
+      "wall": 0,
+      "offset": 0.5,
+      "width": 1.5,
+      "height": 1.3,
+      "sill": 0.85
+    },
+    {
+      "id": "o3",
+      "type": "window",
+      "wall": 3,
+      "offset": 0.5,
+      "width": 1.4,
+      "height": 1.2,
+      "sill": 0.9
+    }
+  ],
+  "furniture": [
+    {
+      "id": "f1",
+      "type": "bed",
+      "label": "침대",
+      "x": -0.53,
+      "y": 2.86,
+      "w": 2.0,
+      "d": 1.1,
+      "h": 0.5,
+      "rot": -1.5708
+    },
+    {
+      "id": "f2",
+      "type": "desk",
+      "label": "책상",
+      "x": 2.6,
+      "y": 0.78,
+      "w": 1.2,
+      "d": 0.6,
+      "h": 0.75,
+      "rot": 0.0
+    },
+    {
+      "id": "f3",
+      "type": "shelf",
+      "label": "선반·수납장",
+      "x": 1.205,
+      "y": 2.5,
+      "w": 0.8,
+      "d": 0.35,
+      "h": 1.8,
+      "rot": 1.5708
+    }
+  ],
+  "pano": {
+    "width": 2048,
+    "height": 1024,
+    "source": "synthetic"
+  }
+}

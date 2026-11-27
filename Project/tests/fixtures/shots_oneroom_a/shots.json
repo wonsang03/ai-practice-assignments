@@ -1,0 +1,176 @@
+{
+  "room": "oneroom_a",
+  "roomJson": "../../../web/samples/oneroom_a.json",
+  "pano": "../../../web/samples/oneroom_a.jpg",
+  "note": "yaw/pitch/roll = 실제로 찍은 방향(라디안, 정답). nominal = 가이드가 의도한 방향(잡음 전). hfov는 도. 광선 식은 docs/DESIGN.md 6장.",
+  "shots": [
+    {
+      "image": "shot_00.jpg",
+      "yaw": -0.028774,
+      "pitch": -0.199005,
+      "roll": -0.004161,
+      "hfov": 50.0,
+      "width": 360,
+      "height": 480,
+      "nominal": {
+        "yaw": 0.0,
+        "pitch": -0.1745,
+        "roll": 0.0
+      }
+    },
+    {
+      "image": "shot_01.jpg",
+      "yaw": 0.506273,
+      "pitch": -0.161592,
+      "roll": -0.019166,
+      "hfov": 50.0,
+      "width": 360,
+      "height": 480,
+      "nominal": {
+        "yaw": 0.523599,
+        "pitch": -0.1745,
+        "roll": 0.0
+      }
+    },
+    {
+      "image": "shot_02.jpg",
+      "yaw": 1.032669,
+      "pitch": -0.198737,
+      "roll": -0.008733,
+      "hfov": 50.0,
+      "width": 360,
+      "height": 480,
+      "nominal": {
+        "yaw": 1.047198,
+        "pitch": -0.1745,
+        "roll": 0.0
+      }
+    },
+    {
+      "image": "shot_03.jpg",
+      "yaw": 1.604644,
+      "pitch": -0.172473,
+      "roll": 0.030299,
+      "hfov": 50.0,
+      "width": 360,
+      "height": 480,
+      "nominal": {
+        "yaw": 1.570796,
+        "pitch": -0.1745,
+        "roll": 0.0
+      }
+    },
+    {
+      "image": "shot_04.jpg",
+      "yaw": 2.127904,
+      "pitch": -0.158261,
+      "roll": -0.008127,
+      "hfov": 50.0,
+      "width": 360,
+      "height": 480,
+      "nominal": {
+        "yaw": 2.094395,
+        "pitch": -0.1745,
+        "roll": 0.0
+      }
+    },
+    {
+      "image": "shot_05.jpg",
+      "yaw": 2.613881,
+      "pitch": -0.153717,
+      "roll": 0.007286,
+      "hfov": 50.0,
+      "width": 360,
+      "height": 480,
+      "nominal": {
+        "yaw": 2.617994,
+        "pitch": -0.1745,
+        "roll": 0.0
+      }
+    },
+    {
+      "image": "shot_06.jpg",
+      "yaw": 3.120801,
+      "pitch": -0.177808,
+      "roll": -0.024455,
+      "hfov": 50.0,
+      "width": 360,
+      "height": 480,
+      "nominal": {
+        "yaw": -3.141593,
+        "pitch": -0.1745,
+        "roll": 0.0
+      }
+    },
+    {
+      "image": "shot_07.jpg",
+      "yaw": -2.588854,
+      "pitch": -0.197914,
+      "roll": 0.019995,
+      "hfov": 50.0,
+      "width": 360,
+      "height": 480,
+      "nominal": {
+        "yaw": -2.617994,
+        "pitch": -0.1745,
+        "roll": 0.0
+      }
+    },
+    {
+      "image": "shot_08.jpg",
+      "yaw": -2.126744,
+      "pitch": -0.15573,
+      "roll": 0.009518,
+      "hfov": 50.0,
+      "width": 360,
+      "height": 480,
+      "nominal": {
+        "yaw": -2.094395,
+        "pitch": -0.1745,
+        "roll": 0.0
+      }
+    },
+    {
+      "image": "shot_09.jpg",
+      "yaw": -1.580338,
+      "pitch": -0.19514,
+      "roll": 0.03254,
+      "hfov": 50.0,
+      "width": 360,
+      "height": 480,
+      "nominal": {
+        "yaw": -1.570796,
+        "pitch": -0.1745,
+        "roll": 0.0
+      }
+    },
+    {
+      "image": "shot_10.jpg",
+      "yaw": -1.050945,
+      "pitch": -0.161186,
+      "roll": -0.004013,
+      "hfov": 50.0,
+      "width": 360,
+      "height": 480,
+      "nominal": {
+        "yaw": -1.047198,
+        "pitch": -0.1745,
+        "roll": 0.0
+      }
+    },
+    {
+      "image": "shot_11.jpg",
+      "yaw": -0.50689,
+      "pitch": -0.180397,
+      "roll": -0.010289,
+      "hfov": 50.0,
+      "width": 360,
+      "height": 480,
+      "nominal": {
+        "yaw": -0.523599,
+        "pitch": -0.1745,
+        "roll": 0.0
+      }
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "format": "banglog-samples",
+  "version": 1,
+  "samples": [
+    {
+      "id": "oneroom_a",
+      "title": "원룸 A — 직사각형 3.3×4.6 m",
+      "description": "문·창 하나, 침대·책상·의자·옷장·싱크대·냉장고가 있는 원룸. 카메라는 가운데에서 비켜 서 있어요.",
+      "image": "oneroom_a.jpg",
+      "room": "oneroom_a.json",
+      "width": 2048,
+      "height": 1024
+    },
+    {
+      "id": "lroom_b",
+      "title": "L자 방 B — 모서리 6개",
+      "description": "꺾인(직육면체가 아닌) 방. 문 하나, 창 둘, 침대·책상·선반.",
+      "image": "lroom_b.jpg",
+      "room": "lroom_b.json",
+      "width": 2048,
+      "height": 1024
+    },
+    {
+      "id": "small_c",
+      "title": "작은 방 C — 2.8×3.2 m",
+      "description": "천장 2.3 m, 카메라 1.5 m. 옷장·침대·세탁기.",
+      "image": "small_c.jpg",
+      "room": "small_c.json",
+      "width": 2048,
+      "height": 1024
+    }
+  ]
+}

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<!-- Created: 2026-11-27 | 방로그 스캔: 360° 파노라마 → 방 도면·가구 → 촬영 핀 → 3D -->
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111111">
+  <title>방로그 스캔</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="css/app.css">
+  <script type="importmap">
+    { "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <header class="top">
+    <div class="top__row">
+      <a class="back" href="../../">← 과제 모음</a>
+      <h1 class="brand"><span class="brand__dot"></span>방로그 스캔</h1>
+      <button id="btn-menu" class="icon-btn" type="button" aria-label="작업 저장·불러오기" aria-haspopup="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+    <nav class="steps" aria-label="단계">
+      <button type="button" class="step is-active" data-step="capture"><b>1</b>촬영</button>
+      <button type="button" class="step" data-step="edit" disabled><b>2</b>방 맞추기</button>
+      <button type="button" class="step" data-step="pins" disabled><b>3</b>촬영 핀</button>
+      <button type="button" class="step" data-step="view" disabled><b>4</b>3D</button>
+    </nav>
+  </header>
+
+  <div id="menu" class="menu" hidden>
+    <button type="button" data-action="export">작업 파일로 저장 (.json)</button>
+    <label class="menu__file">작업 파일 불러오기<input id="file-project" type="file" accept=".json,application/json"></label>
+    <button type="button" data-action="export-room">방 데이터만 저장 (방로그 형식)</button>
+    <button type="button" data-action="reset" class="danger">처음부터 다시</button>
+  </div>
+
+  <main id="main">
+    <!-- 1. 촬영 -->
+    <section id="step-capture" class="panel" data-panel="capture">
+      <div class="hero">
+        <p class="eyebrow">방 가운데에서 한 바퀴</p>
+        <h2>360° 사진 한 장으로<br>방 도면과 촬영 자리를 만들어요</h2>
+        <p class="muted">파노라마에서 방 모서리와 가구를 찾아 도면을 그리고, 방 전체가 빠짐없이 담기는 촬영 자리(핀)를 계산해 3D로 보여 줍니다.</p>
+      </div>
+
+      <div class="field">
+        <label for="cam-height">휴대폰을 든 높이</label>
+        <div class="field__row">
+          <input id="cam-height" type="number" inputmode="decimal" min="0.5" max="2.2" step="0.05" value="1.40">
+          <span class="unit">m</span>
+        </div>
+        <p class="hint">도면의 실제 크기는 이 높이로 정해집니다. 가슴 높이로 들고 찍었다면 보통 1.3~1.5 m예요.</p>
+      </div>
+
+      <div class="cards">
+        <button type="button" class="card card--primary" data-action="capture">
+          <span class="card__icon"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M21 3v6h-6"/><circle cx="12" cy="12" r="3"/></svg></span>
+          <span class="card__title">앱으로 360° 찍기</span>
+          <span class="card__desc">방 가운데 서서 화면 안내를 따라 제자리에서 한 바퀴 돌면 사진을 이어 붙여요. 휴대폰에서 열어 주세요.</span>
+        </button>
+        <label class="card">
+          <span class="card__icon"><svg viewBox="0 0 24 24"><path d="M4 16l4-4 3 3 5-6 4 5"/><rect x="3" y="4" width="18" height="16" rx="2"/></svg></span>
+          <span class="card__title">360° 사진 올리기</span>
+          <span class="card__desc">360 카메라나 다른 앱으로 찍은 가로 2:1 파노라마(등장방형) 사진.</span>
+          <input id="file-pano" type="file" accept="image/*" class="visually-hidden">
+        </label>
+        <div class="card card--samples">
+          <span class="card__icon"><svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6v10H3z"/><path d="M9 20v-6h6v6"/></svg></span>
+          <span class="card__title">예시 방으로 해 보기</span>
+          <span class="card__desc">정답을 아는 합성 방이라 결과가 얼마나 맞는지도 확인할 수 있어요.</span>
+          <div id="sample-list" class="sample-list"><span class="muted">예시를 불러오는 중…</span></div>
+        </div>
+      </div>
+      <p id="resume" class="resume" hidden></p>
+    </section>
+
+    <!-- 2. 방 맞추기 -->
+    <section id="step-edit" class="panel" data-panel="edit" hidden>
+      <div class="toolbar" role="toolbar" aria-label="방 맞추기 도구">
+        <button type="button" class="tool tool--ai" data-action="ai-layout" title="방 모서리를 AI가 찾아요">AI 모서리 찾기</button>
+        <button type="button" class="tool tool--ai" data-action="ai-furniture" title="가구·문·창을 AI가 찾아요">AI 가구·문·창 찾기</button>
+        <span class="toolbar__sep"></span>
+        <button type="button" class="tool" data-action="add-corner" aria-pressed="false">모서리 추가</button>
+        <div class="tool-menu">
+          <button type="button" class="tool" data-action="toggle-add-menu" aria-haspopup="true">가구·문·창 추가 ▾</button>
+          <div id="add-menu" class="tool-menu__list" hidden></div>
+        </div>
+        <button type="button" class="tool" data-action="undo" title="되돌리기 (Ctrl+Z)">되돌리기</button>
+      </div>
+      <p id="ai-status" class="status" role="status" aria-live="polite"></p>
+
+      <div class="pano-wrap">
+        <canvas id="pano" class="pano" aria-label="파노라마. 주황 점을 끌어 방 모서리를 맞춥니다."></canvas>
+        <div class="pano-zoom">
+          <button type="button" class="icon-btn small" data-action="zoom-out" aria-label="축소">−</button>
+          <button type="button" class="icon-btn small" data-action="zoom-in" aria-label="확대">+</button>
+        </div>
+        <p class="pano-help">주황 점(바닥 모서리)과 네모(천장 모서리)를 사진 속 방 모서리에 맞춰 끌어 주세요. 빈 곳을 끌면 화면이 돌아가요.</p>
+      </div>
+
+      <div class="edit-grid">
+        <div class="plan-wrap">
+          <svg id="plan" class="plan" role="img" aria-label="도면"></svg>
+          <div class="plan-legend"><span><i class="lg lg--cam"></i>촬영 위치</span><span><i class="lg lg--door"></i>문</span><span><i class="lg lg--win"></i>창</span></div>
+        </div>
+        <aside class="inspector" id="inspector" aria-live="polite"></aside>
+      </div>
+
+      <div class="dims">
+        <label>휴대폰 높이 <input id="cam-height-2" type="number" step="0.05" min="0.5" max="2.2"> m</label>
+        <label>천장 높이 <input id="ceil-height" type="number" step="0.05" min="1.8" max="4"> m</label>
+        <span id="room-summary" class="muted"></span>
+      </div>
+      <p id="room-errors" class="errors" role="alert"></p>
+      <div class="next-row"><button type="button" class="btn btn--primary" data-action="go-pins">이 도면으로 촬영 핀 계산 →</button></div>
+    </section>
+
+    <!-- 3. 촬영 핀 -->
+    <section id="step-pins" class="panel" data-panel="pins" hidden>
+      <div class="pins-head">
+        <div>
+          <h2>찍기 좋은 자리 <span id="pin-count"></span></h2>
+          <p class="muted">방 전체(벽·바닥·가구 앞면)가 빠짐없이 담기는 자리와, 놓치기 쉬운 곳을 따로 골랐어요.</p>
+        </div>
+        <div class="pins-opts">
+          <label>카메라 화각 <select id="opt-fov"><option value="60">60°</option><option value="66" selected>66° (기본)</option><option value="78">78°</option><option value="100">100° (광각)</option></select></label>
+          <label>덮는 핀 최대 <select id="opt-max"><option>4</option><option>6</option><option selected>8</option><option>10</option></select></label>
+          <button type="button" class="btn" data-action="recompute">다시 계산</button>
+        </div>
+      </div>
+      <div id="coverage" class="coverage"></div>
+      <div class="pins-grid">
+        <div class="plan-wrap"><svg id="plan-pins" class="plan" role="img" aria-label="핀 도면"></svg>
+          <label class="check"><input id="show-samples" type="checkbox" checked> 덮인 곳/빠진 곳 점 표시</label>
+        </div>
+        <ol id="pin-list" class="pin-list"></ol>
+      </div>
+      <div class="next-row"><button type="button" class="btn btn--primary" data-action="go-view">3D로 보기 →</button></div>
+    </section>
+
+    <!-- 4. 3D -->
+    <section id="step-view" class="panel" data-panel="view" hidden>
+      <div class="view-wrap">
+        <div id="view3d" class="view3d" aria-label="3D 방"></div>
+        <div class="view-tools">
+          <label class="check"><input id="v-photo" type="checkbox" checked> 사진 입히기</label>
+          <label class="check"><input id="v-furniture" type="checkbox" checked> 가구</label>
+          <label class="check"><input id="v-pins" type="checkbox" checked> 핀·시야</label>
+          <label class="check"><input id="v-ceiling" type="checkbox"> 천장</label>
+          <button type="button" class="btn small" data-action="view-reset">처음 시점</button>
+        </div>
+        <div id="view-pinbar" class="view-pinbar" aria-label="핀 시점 보기"></div>
+        <p id="view-caption" class="view-caption" aria-live="polite"></p>
+      </div>
+    </section>
+  </main>
+
+  <!-- 앱 안 360° 촬영 화면 -->
+  <div id="capture" class="capture" hidden>
+    <video id="cap-video" playsinline muted autoplay></video>
+    <canvas id="cap-guide" class="capture__guide"></canvas>
+    <div class="capture__top">
+      <button type="button" class="icon-btn light" data-action="cap-close" aria-label="촬영 닫기">✕</button>
+      <span id="cap-progress" class="capture__progress">0 / 12</span>
+      <button type="button" class="icon-btn light" data-action="cap-undo" aria-label="한 장 지우기">↶</button>
+    </div>
+    <p id="cap-msg" class="capture__msg">방 가운데에 서서 휴대폰을 세로로 들어 주세요.</p>
+    <div class="capture__bottom">
+      <canvas id="cap-ring" class="capture__ring" width="220" height="220"></canvas>
+      <button type="button" id="cap-shutter" class="shutter" aria-label="이 방향 찍기"></button>
+      <button type="button" class="btn light small" data-action="cap-finish" disabled id="cap-finish">이어 붙이기</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="js/geometry.js"></script>
+  <script src="js/pins.js"></script>
+  <script src="js/stitch.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

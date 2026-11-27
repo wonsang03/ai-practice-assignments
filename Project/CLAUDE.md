@@ -1,0 +1,23 @@
+# Project — 방로그 스캔
+
+> Created: 2026-11-27. 방로그(휴먼컴퓨터인터페이스 07)에서 모의로 두었던 **방 스캔 → 도면·가구 → 촬영 핀 → 3D**를 실제로 동작하게 만든 프로젝트.
+
+## 구조
+
+- `docs/DESIGN.md` — **모든 모듈이 따르는 약속**(파노라마·세계 좌표, 방 데이터 `banglog-room` v1, 핀 형식, 촬영 카메라 규칙, AI API). 좌표나 형식을 바꾸면 web·server·tools·tests를 함께 고친다.
+- `web/` — 정적 웹앱(빌드 없음, GitHub Pages). `index.html` + `css/app.css` + `js/`
+  - `geometry.js`, `pins.js`, `stitch.js` — 화면과 무관한 계산(UMD: 브라우저 전역 + Node `require`). 테스트 대상.
+  - `store.js`(상태·되돌리기·IndexedDB), `pano-editor.js`(파노라마 위 보정), `plan-editor.js`(도면 SVG), `view3d.js`(three.js), `capture.js`(카메라+방향 센서 촬영), `ai.js`(서버 호출), `app.js`(화면 흐름) — ES 모듈.
+  - three.js는 import map으로 jsdelivr `three@0.160.0`을 쓴다. 3D 모듈은 동적 import라 CDN이 막혀도 나머지는 동작한다.
+- `server/` — Flask AI 서버. HorizonNet(MIT, 가중치는 `server/models/`, git 제외)으로 방 모서리, BAZE 비전 모델로 가구·문·창 방향. 키는 `server/.env`(git 제외).
+- `tools/make_synthetic.py` — 정답을 아는 합성 방 렌더러. `web/samples/`와 `tests/fixtures/`를 만든다.
+- `tests/` — `node --test tests/*.test.js`(기하·핀), `python tests/check_stitch.py`(이어 붙이기), `python tests/test_synthetic.py`(렌더러), `server/tests`(서버).
+
+## 규칙
+
+- 방 데이터(미터)가 원본이다. 파노라마의 선·점, 도면, 3D는 모두 그 데이터를 투영해서 그린다. 화면 좌표를 따로 저장하지 않는다.
+- 숫자(덮인 비율, 정확도, 화각)는 코드로 계산한 값만 보여 준다. AI 결과는 "추정"이고 사용자가 고칠 수 있어야 한다.
+- AI 서버가 없어도 촬영·직접 보정·핀·3D가 모두 동작해야 한다(서버는 보조).
+- 사용자 입력·AI 응답 문자열은 HTML에 넣을 때 `esc()`를 거친다.
+- 키·가중치·실제 집 사진은 커밋하지 않는다. 예시는 합성 방만 쓴다.
+- 새 파일에는 `Created: YYYY-MM-DD`를 남기고, 주석은 한국어로 "왜"를 적는다.

@@ -1,0 +1,221 @@
+"""방로그 스캔 AI 서버 (Flask). API 형식은 Project/docs/DESIGN.md 7장.
+
+Created: 2026-11-27
+
+  GET  /api/health     → {"ok": true, "layout": bool, "furniture": bool}  (모델을 불러오지 않고 확인)
+  POST /api/layout     → multipart image(등장방형), 선택 cuboid=1 → HorizonNet 방 모서리
+  POST /api/furniture  → multipart image → BAZE 비전 모델로 가구·문·창 방향
+
+실행: python app.py   (기본 http://127.0.0.1:5005, 내 PC에서만 열린다)
+오류는 HTTP 상태 코드와 {"error": "다음에 할 일을 알려 주는 한국어 문장"}으로 돌려준다.
+"""
+import argparse
+import io
+import logging
+import re
+import time
+
+from flask import Flask, jsonify, request
+from PIL import Image, ImageOps
+from werkzeug.exceptions import HTTPException
+
+import furniture
+import layout
+
+log = logging.getLogger("banglog.server")
+
+DEFAULT_HOST = "127.0.0.1"
+DEFAULT_PORT = 5005
+MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+MAX_PIXELS = 80_000_000          # 이보다 큰 사진은 받지 않는다(압축 폭탄·메모리 보호, 8K 360° 사진은 통과)
+DRAFT_WIDTH = 4096               # 이보다 넓은 JPEG은 디코딩 단계에서 줄여 읽는다(결과는 어차피 1024·1536 폭)
+ASPECT_MIN, ASPECT_MAX = 1.9, 2.1  # 등장방형은 가로:세로 = 2:1
+ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP", "BMP"}
+
+# CORS: http://localhost:<포트>, http://127.0.0.1:<포트>, GitHub Pages
+_LOCAL_ORIGIN = re.compile(r"^http://(localhost|127\.0\.0\.1)(:\d{1,5})?$")
+_EXACT_ORIGINS = {"https://wonsang03.github.io"}
+
+MSG_NO_FILE = "사진 파일이 없습니다. multipart 'image' 항목으로 360° 사진(JPG·PNG·WEBP)을 보내 주세요."
+MSG_NOT_IMAGE = "이미지 파일이 아닙니다. JPG·PNG·WEBP 형식의 360° 사진을 보내 주세요."
+MSG_TOO_MANY_PIXELS = "사진 해상도가 너무 큽니다. 가로 8000픽셀 이하로 줄여서 다시 보내 주세요."
+MSG_NOT_PANO = ("360° 등장방형 사진(가로:세로 = 2:1)만 받을 수 있습니다. 이 사진은 {w}×{h}입니다. "
+                "360° 촬영으로 이어 붙인 사진이나 360° 카메라 사진을 보내 주세요.")
+MSG_TOO_LARGE = "사진 파일이 너무 큽니다(최대 20MB). 해상도를 줄이거나 JPG로 저장해 다시 보내 주세요."
+MSG_ORIGIN = "허용되지 않은 출처(Origin)입니다. 방로그 스캔 웹 화면(localhost 또는 wonsang03.github.io)에서 접속해 주세요."
+MSG_INTERNAL = "서버 내부 오류가 났습니다. 서버 창의 로그를 확인한 뒤 다시 시도해 주세요."
+
+
+class ApiError(Exception):
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+def is_allowed_origin(origin):
+    return bool(origin) and (origin in _EXACT_ORIGINS or bool(_LOCAL_ORIGIN.match(origin)))
+
+
+def read_upload_image():
+    """요청의 multipart 'image'를 검증해 PIL 이미지(RGB)로 돌려준다. 문제가 있으면 ApiError(400)."""
+    f = request.files.get("image")
+    if f is None:
+        raise ApiError(400, MSG_NO_FILE)
+    data = f.read()
+    if not data:
+        raise ApiError(400, MSG_NO_FILE)
+    try:
+        # 크기 확인은 픽셀을 풀기 전(open 직후)에 한다. warnings 필터는 스레드마다 따로가 아니라서 건드리지 않는다.
+        img = Image.open(io.BytesIO(data))
+        if img.format not in ALLOWED_FORMATS:
+            raise ApiError(400, MSG_NOT_IMAGE)
+        w, h = img.size
+        if w * h > MAX_PIXELS:
+            raise ApiError(400, MSG_TOO_MANY_PIXELS)
+        if img.format == "JPEG" and w > DRAFT_WIDTH:
+            img.draft("RGB", (DRAFT_WIDTH // 2, DRAFT_WIDTH // 4))
+        img.load()
+    except ApiError:
+        raise
+    except Image.DecompressionBombError:
+        raise ApiError(400, MSG_TOO_MANY_PIXELS) from None
+    except Exception:  # 깨진 파일·이미지가 아닌 파일
+        raise ApiError(400, MSG_NOT_IMAGE) from None
+    # 브라우저는 EXIF 회전을 적용해 보여 주므로 좌표도 같은 방향 기준으로 맞춘다
+    img = ImageOps.exif_transpose(img)
+    w, h = img.size
+    if h == 0 or not (ASPECT_MIN <= w / h <= ASPECT_MAX):
+        raise ApiError(400, MSG_NOT_PANO.format(w=w, h=h))
+    return img.convert("RGB")
+
+
+def _flag(value):
+    return str(value or "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def create_app():
+    app = Flask(__name__)
+    app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES
+    app.json.ensure_ascii = False
+    app.json.sort_keys = False
+
+    # ───── CORS (flask-cors 없이) ─────
+    @app.before_request
+    def preflight():
+        if request.method != "OPTIONS":
+            return None
+        if not is_allowed_origin(request.headers.get("Origin")):
+            return jsonify(error=MSG_ORIGIN), 403
+        return app.response_class(status=204)
+
+    @app.after_request
+    def add_cors_headers(resp):
+        origin = request.headers.get("Origin")
+        resp.headers.add("Vary", "Origin")
+        if is_allowed_origin(origin):
+            resp.headers["Access-Control-Allow-Origin"] = origin
+            if request.method == "OPTIONS":
+                resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+                resp.headers["Access-Control-Allow-Headers"] = request.headers.get(
+                    "Access-Control-Request-Headers", "Content-Type")
+                resp.headers["Access-Control-Max-Age"] = "600"
+                # https://wonsang03.github.io → http://127.0.0.1 요청에 Chrome이 묻는 사설망 접근 허용
+                if request.headers.get("Access-Control-Request-Private-Network") == "true":
+                    resp.headers["Access-Control-Allow-Private-Network"] = "true"
+        return resp
+
+    # ───── 오류 → JSON ─────
+    @app.errorhandler(ApiError)
+    def on_api_error(e):
+        return jsonify(error=e.message), e.status
+
+    @app.errorhandler(layout.LayoutError)
+    def on_layout_error(e):
+        log.warning("layout failed status=%d type=%s", e.status, type(e).__name__)
+        return jsonify(error=str(e)), e.status
+
+    @app.errorhandler(furniture.FurnitureError)
+    def on_furniture_error(e):
+        log.warning("furniture failed status=%d reason=%s", e.status, e.reason)
+        return jsonify(error=str(e)), e.status
+
+    @app.errorhandler(413)
+    def on_too_large(e):
+        return jsonify(error=MSG_TOO_LARGE), 413
+
+    @app.errorhandler(HTTPException)
+    def on_http_error(e):
+        messages = {
+            404: "없는 주소입니다. /api/health, /api/layout, /api/furniture 중 하나를 쓰세요.",
+            405: "이 주소에서 쓸 수 없는 방식입니다. /api/layout·/api/furniture는 POST, /api/health는 GET으로 요청해 주세요.",
+            400: "요청 형식이 올바르지 않습니다. multipart/form-data로 'image' 항목에 사진을 넣어 보내 주세요.",
+        }
+        return jsonify(error=messages.get(e.code, f"요청을 처리하지 못했습니다(코드 {e.code}).")), e.code
+
+    @app.errorhandler(Exception)
+    def on_unexpected(e):
+        log.exception("unhandled error on %s %s", request.method, request.path)
+        return jsonify(error=MSG_INTERNAL), 500
+
+    # ───── 라우트 ─────
+    @app.get("/api/health")
+    def health():
+        layout_ok, layout_msg = layout.availability()
+        config = furniture.load_config()
+        body = {"ok": True, "layout": layout_ok, "furniture": bool(config.api_key)}
+        messages = {}
+        if not layout_ok:
+            messages["layout"] = layout_msg
+        if not config.api_key:
+            messages["furniture"] = furniture.MSG_NO_KEY
+        if messages:
+            body["messages"] = messages  # 쓸 수 없는 기능마다 다음에 할 일
+        return jsonify(body)
+
+    @app.post("/api/layout")
+    def api_layout():
+        img = read_upload_image()
+        ok, msg = layout.availability()
+        if not ok:
+            raise ApiError(503, msg)
+        cuboid = _flag(request.form.get("cuboid", request.args.get("cuboid")))
+        t0 = time.perf_counter()
+        result = layout.estimate_layout(img, cuboid=cuboid)
+        log.info("layout ok size=%dx%d cuboid=%s corners=%d ms=%d total_ms=%d", img.width, img.height,
+                 cuboid, len(result["corners"]), result["ms"], (time.perf_counter() - t0) * 1000)
+        return jsonify(result)
+
+    @app.post("/api/furniture")
+    def api_furniture():
+        img = read_upload_image()
+        config = furniture.load_config()
+        if not config.api_key:
+            raise ApiError(503, furniture.MSG_NO_KEY)
+        t0 = time.perf_counter()
+        result = furniture.detect_furniture(img, config)
+        log.info("furniture ok items=%d openings=%d model=%s total_ms=%d", len(result["items"]),
+                 len(result["openings"]), result["model"], (time.perf_counter() - t0) * 1000)
+        return jsonify(result)
+
+    return app
+
+
+app = create_app()
+
+
+def main():
+    parser = argparse.ArgumentParser(description="BangLog Scan AI server")
+    parser.add_argument("--host", default=DEFAULT_HOST,
+                        help="listen address (default 127.0.0.1 = this PC only; the BAZE key is yours)")
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT)
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    layout_ok, _ = layout.availability()
+    furniture_ok = bool(furniture.load_config().api_key)
+    log.info("starting on http://%s:%d (layout=%s, furniture=%s)", args.host, args.port, layout_ok, furniture_ok)
+    app.run(host=args.host, port=args.port, threaded=True)
+
+
+if __name__ == "__main__":
+    main()
