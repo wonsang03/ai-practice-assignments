@@ -1,6 +1,6 @@
-# 이 앱은 내 API 키로 BAZE 게이트웨이를 호출하므로, 같은 네트워크의 다른 사람이 접속하지 못하게 내 PC(localhost)에서만 연다.
+# 내 PC에서 실행할 때 쓰는 설정. (Streamlit Community Cloud는 저장소 맨 위 .streamlit/config.toml을 읽는다)
+# "내 PC에서만 열기(localhost)"는 클라우드 배포를 막기 때문에 여기 두지 않고 run.bat의 실행 옵션으로 넣었다.
 [server]
-address = "localhost"
 headless = true
 
 [browser]

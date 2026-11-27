@@ -10,6 +10,8 @@
 설치할 것이 없습니다. `Study-03` 폴더의 **`index.html`을 더블 클릭**하면 기본 브라우저(크롬·엣지 등)에서 바로 열립니다.
 인터넷이 없어도 됩니다.
 
+온라인으로 바로 해 보기: **[https://wonsang03.github.io/ai-practice-assignments/Study-03/](https://wonsang03.github.io/ai-practice-assignments/Study-03/)** · 선생님 모드 예시 보고서: [teacher_report.html](https://wonsang03.github.io/ai-practice-assignments/Study-03/teacher_report.html) (시연용 가상 데이터)
+
 ## 사용 방법 (처음 하는 분)
 
 ### 1. 게임 시작하기

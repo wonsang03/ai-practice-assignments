@@ -10,6 +10,8 @@
 
 `index.html`을 **더블 클릭**하면 됩니다. 서버나 설치가 필요 없습니다.
 
+온라인으로 바로 해 보기: **[https://wonsang03.github.io/ai-practice-assignments/Study-02/](https://wonsang03.github.io/ai-practice-assignments/Study-02/)** (기록은 내 브라우저에만 저장됩니다)
+
 할 일과 메모는 브라우저의 localStorage에, 사진은 IndexedDB에 저장되므로 새로고침하거나 창을 닫아도 남아 있습니다.
 다른 컴퓨터로 옮기거나 따로 보관하려면 **내보내기**로 JSON 파일을 받아 두세요(사진도 함께 들어갑니다).
 

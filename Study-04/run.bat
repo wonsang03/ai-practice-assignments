@@ -29,7 +29,8 @@ if errorlevel 1 (
 )
 
 echo Starting Streamlit. Press Ctrl+C to stop it.
-python -m streamlit run app.py
+REM 내 API 키를 쓰므로 같은 네트워크의 다른 사람이 접속하지 못하게 내 PC(localhost)에서만 연다.
+python -m streamlit run app.py --server.address localhost
 if errorlevel 1 pause
 
 endlocal

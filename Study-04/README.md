@@ -8,6 +8,8 @@
 ① 냉장고 사진 올리기  →  ② AI가 재료 인식  →  ③ 재료 고치기  →  ④ 레시피 추천
 ```
 
+> **설치 없이 써 보기**: [과제 모음 페이지](https://wonsang03.github.io/ai-practice-assignments/)의 "냉장고를 부탁해" 카드에서 온라인 버전으로 들어갈 수 있습니다(접속 비밀번호 필요). 직접 실행하려면 아래 1~2장을, 인터넷에 올리려면 [6장](#6-인터넷에-올리기-streamlit-community-cloud)을 보세요.
+
 ## 진행 상황
 
 | 단계 | 내용 | 상태 |
@@ -67,14 +69,15 @@ BAZE_API_KEY=여기에-발급받은-키를-붙여-넣기
 **방법 B — 명령어**: `Study-04` 폴더에서 아래를 입력합니다.
 
 ```
-python -m streamlit run app.py
+python -m streamlit run app.py --server.address localhost
 ```
 
 잠시 뒤 브라우저에 **http://localhost:8501** 이 열립니다. 자동으로 안 열리면 이 주소를 브라우저 주소창에 직접 입력하세요.
 
 **끄는 방법**: 검은 명령 창을 클릭하고 `Ctrl` + `C`를 누르거나 창을 닫습니다. 브라우저 탭만 닫으면 서버는 계속 켜져 있습니다.
 
-> 이 앱은 내 API 키를 쓰기 때문에 **내 컴퓨터(localhost)에서만** 열리도록 설정되어 있습니다(`.streamlit/config.toml`). 같은 와이파이의 다른 사람은 접속할 수 없습니다.
+> 이 앱은 내 API 키를 쓰기 때문에, `run.bat`으로 실행하면 **내 컴퓨터(localhost)에서만** 열립니다(`--server.address localhost`). 같은 와이파이의 다른 사람은 접속할 수 없습니다.
+> `.env`에 `APP_PASSWORD`를 적어 두면 내 PC에서도 첫 화면에서 비밀번호를 묻습니다(비워 두면 묻지 않음).
 
 ---
 
@@ -180,7 +183,46 @@ TEXT_MODEL=gpt-6-luna
 
 ---
 
-## 6. 테스트 (개발자용)
+## 6. 인터넷에 올리기 (Streamlit Community Cloud)
+
+GitHub Pages는 웹 페이지 파일만 보여 줄 수 있어서, 파이썬 서버와 API 키가 필요한 이 앱은 **Streamlit Community Cloud**(무료)에 올립니다.
+GitHub 저장소를 연결해 두면 `main`에 푸시할 때마다 자동으로 다시 배포됩니다.
+
+### ① 앱 만들기
+
+1. [share.streamlit.io](https://share.streamlit.io)에 들어가 **Continue with GitHub**로 로그인합니다(처음이면 GitHub 권한 허용 화면이 나옵니다).
+2. 오른쪽 위 **Create app** → **Deploy a public app from GitHub**(또는 "Yup, I have an app")를 누릅니다.
+3. 아래처럼 채웁니다.
+
+| 항목 | 값 |
+| --- | --- |
+| Repository | `wonsang03/ai-practice-assignments` |
+| Branch | `main` |
+| Main file path | `Study-04/app.py` |
+| App URL (선택) | 원하는 주소, 예: `wonsang03-fridge` → `https://wonsang03-fridge.streamlit.app` |
+
+### ② 비밀 값(Secrets) 넣기 — 꼭 하세요
+
+같은 화면의 **Advanced settings**를 열고,
+- **Python version**: 3.12 이상
+- **Secrets** 칸에 아래처럼 적습니다(따옴표 포함).
+
+```toml
+BAZE_API_KEY = "여기에-BAZE-키"
+APP_PASSWORD = "접속-비밀번호"
+```
+
+- `.env` 파일은 GitHub에 올라가지 않으므로, 클라우드에서는 이 Secrets가 `.env` 역할을 합니다.
+- **`APP_PASSWORD`를 꼭 넣으세요.** 공개 앱은 링크만 알면 누구나 열 수 있고, AI 요청마다 **내 BAZE 크레딧**이 쓰입니다. 비밀번호를 정해 두면 첫 화면에서 비밀번호를 맞힌 사람만 쓸 수 있습니다. 비밀번호는 교수님·조교님께만 따로 알려 드리세요.
+- 모델을 바꾸고 싶으면 `VISION_MODEL = "..."`, `TEXT_MODEL = "..."`도 같은 곳에 넣으면 됩니다.
+
+### ③ 배포
+
+**Deploy**를 누르면 1~3분 동안 패키지를 설치한 뒤 앱이 열립니다. 나중에 Secrets를 바꾸려면 앱 화면 오른쪽 아래 **Manage app** → **⋮** → **Settings** → **Secrets**에서 고치고 저장하면 앱이 다시 시작됩니다.
+
+> 무료 플랜은 한동안 아무도 접속하지 않으면 앱이 잠듭니다. 잠든 앱에 들어가면 "Yes, get this app back up!" 버튼이 나오고, 누르면 1분쯤 뒤 다시 켜집니다.
+
+## 7. 테스트 (개발자용)
 
 네트워크와 실제 API 키 없이 돌아갑니다(HTTP 호출은 가짜로 바꾸고, 화면은 Streamlit AppTest로 실행).
 
@@ -190,7 +232,7 @@ python -m unittest discover -s tests -v
 
 - `tests/test_vision.py`: 요청 만들기, 키가 오류 메시지에 안 나오는지, 모델 답 해석(JSON·목록·깨진 답), 상태 코드별 안내
 - `tests/test_recipe.py`: 편집한 재료와 조건이 요청에 들어가는지, "계란 2개"처럼 양이 붙어도 가진 재료로 인식하는지, 중복 레시피 제거
-- `tests/test_app_flow.py`: 인식한 재료가 레시피 화면으로 넘어가는지, 화면을 왔다 갔다 해도 재료가 남는지, 재료가 없으면 버튼이 꺼지는지
+- `tests/test_app_flow.py`: 인식한 재료가 레시피 화면으로 넘어가는지, 화면을 왔다 갔다 해도 재료가 남는지, 재료가 없으면 버튼이 꺼지는지, 접속 비밀번호가 맞아야만 들어가지는지
 
 ## 파일 구성
 
@@ -200,10 +242,10 @@ Study-04/
 ├─ vision.py           설정 읽기 · BAZE 게이트웨이 호출(공용) · 재료 인식 · 답 해석
 ├─ recipe.py           레시피 요청 만들기 · 답 검증(가진/추가 재료 정리)
 ├─ tests/              test_vision.py, test_recipe.py, test_app_flow.py
-├─ .streamlit/         테마(주황색, Pretendard 글꼴) · localhost에서만 열기
+├─ .streamlit/         테마(주황색, Pretendard 글꼴). 클라우드는 저장소 맨 위 .streamlit/config.toml을 읽음
 ├─ PRD_step1~3.md      단계별 요구사항 (완료 기준 체크리스트 포함)
 ├─ .env.example        설정 예시 (복사해서 .env로) — .env 자체는 git에 올리지 않음
 ├─ requirements.txt    필요한 패키지
-├─ run.bat             더블 클릭 실행
+├─ run.bat             더블 클릭 실행 (내 PC에서만 열리게 localhost로 실행)
 └─ CLAUDE.md           프로젝트 규칙 (API 키 취급, 화면 표시 규칙 등)
 ```

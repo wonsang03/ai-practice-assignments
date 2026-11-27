@@ -10,7 +10,7 @@ from unittest import mock
 from streamlit.testing.v1 import AppTest
 
 APP = str(Path(__file__).resolve().parents[1] / "app.py")
-ENV = {"BAZE_API_KEY": "test-only-key", "VISION_MODEL": "v", "TEXT_MODEL": "t"}
+ENV = {"BAZE_API_KEY": "test-only-key", "VISION_MODEL": "v", "TEXT_MODEL": "t", "APP_PASSWORD": ""}
 RECOGNIZED = [
     {"name": "계란", "quantity": "6개", "state": "신선"},
     {"name": "대파", "quantity": "1대", "state": ""},
@@ -66,6 +66,33 @@ class HandoffTest(unittest.TestCase):
         at = at.radio[0].set_value(":material/restaurant_menu: 레시피 추천").run()
         self.assertEqual(at.multiselect[0].value, ["감자", "양파"])
         self.assertEqual(len(at.warning), 0)  # 기본값·세션 값이 겹친다는 Streamlit 경고가 없어야 함
+
+
+class PasswordGateTest(unittest.TestCase):
+    """인터넷에 올렸을 때 크레딧을 지키는 접속 비밀번호(APP_PASSWORD)."""
+
+    def setUp(self):
+        patcher = mock.patch.dict(os.environ, {**ENV, "APP_PASSWORD": "open-sesame"})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_locked_until_correct_password(self):
+        at = run_app()
+        self.assertFalse(at.exception)
+        self.assertEqual(len(at.radio), 0)  # 메뉴(본 화면)가 아직 안 보임
+        at.text_input[0].set_value("wrong")
+        at = at.button[0].click().run()
+        self.assertEqual(len(at.radio), 0)
+        self.assertTrue(any("맞지 않습니다" in e.value for e in at.error))
+        at.text_input[0].set_value("open-sesame")
+        at = at.button[0].click().run()
+        self.assertEqual(len(at.radio), 1)  # 통과하면 본 화면
+        self.assertTrue(at.session_state["authed"])
+
+    def test_no_password_means_open(self):
+        with mock.patch.dict(os.environ, {"APP_PASSWORD": ""}):
+            at = run_app()
+        self.assertEqual(len(at.radio), 1)
 
 
 if __name__ == "__main__":

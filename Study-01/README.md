@@ -6,6 +6,21 @@
 
 > 인공지능활용실습 — 03. 손글씨 인식 프로그램 만들기 (2025-09-15)
 
+## 온라인으로 바로 해 보기 (설치 없음)
+
+**[https://wonsang03.github.io/ai-practice-assignments/Study-01/browser_version/](https://wonsang03.github.io/ai-practice-assignments/Study-01/browser_version/)**
+
+브라우저 버전(`browser_version/`)은 서버 없이 브라우저 안에서 같은 CNN을 돌립니다.
+학습한 가중치를 `model/weights.js`로 내보내 페이지와 함께 읽고, `common/`의 전처리(반전 → 잘라내기 → 20px 축소 → 무게중심 정렬 → 정규화)와
+CNN 계산을 `inference.js`에 자바스크립트로 옮겼습니다. 그린 그림은 어디에도 전송되지 않습니다. `index.html`을 더블 클릭해도 동작합니다.
+
+- 쓰는 법: 상자에 0~9를 그리고 **Recognize**(또는 Enter). **Undo**(Ctrl+Z)는 한 획 되돌리기, **Clear**(Esc)는 전부 지우기, **Brush**는 선 굵기.
+- 오른쪽에 예측 숫자·신뢰도, 모델이 실제로 본 28×28 그림, 0~9 각각의 확률이 나옵니다. 신뢰도가 60% 미만이면 더 크고 또렷하게 그려 보라고 안내합니다.
+- 파이썬 버전과 같은지 검증: `python browser_version/check_parity.py` (Node.js 필요).
+  2026-11-19 결과: MNIST 테스트 300장 + 브러시 획 6개 **모두 같은 숫자로 예측**, 확률 차이 최대 0.003%p, 정답률 두 버전 모두 301/303.
+  Pillow의 가로·세로 리샘플링 순서 차이 때문에 일부 그림에서 28×28 입력의 몇 픽셀이 조금(최대 14/255) 다를 수 있습니다.
+- 모델을 다시 학습했다면 `python browser_version/export_weights.py`로 가중치를 다시 내보내고 위 검증을 실행하세요.
+
 ## 빠른 실행
 
 윈도우 탐색기에서 아래 파일을 **더블 클릭**하면 됩니다.
@@ -69,6 +84,13 @@ Study-01/
 │   ├── app.py                 #   Flask 서버
 │   ├── templates/index.html
 │   └── static/css, static/js
+│
+├── browser_version/           # 브라우저 버전 (서버 없음, GitHub Pages에서 실행)
+│   ├── index.html, app.js, style.css   # 화면 (웹 버전과 같은 디자인)
+│   ├── inference.js           #   common/의 전처리 + CNN을 자바스크립트로 옮긴 것
+│   ├── model/weights.js       #   학습된 가중치 (export_weights.py가 생성)
+│   ├── export_weights.py      #   model/mnist_cnn.pt -> weights.js (BN을 합성곱에 합침)
+│   └── check_parity.py, .js   #   파이썬 버전과 결과 비교 (Node.js 필요)
 │
 ├── tests/                     # 전처리·웹 API 테스트 (python -m unittest discover -s tests)
 ├── logs/                      # 학습 기록

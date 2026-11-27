@@ -2,6 +2,9 @@
 
 실행: python -m streamlit run app.py
 """
+import hmac
+import os
+
 import streamlit as st
 
 from recipe import CUISINES, DIFFICULTIES, MAX_RECIPES, MAX_SERVINGS, RecipeOptions, RecipeParseError, generate_recipes
@@ -41,8 +44,42 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+def load_cloud_secrets():
+    """Streamlit Community Cloud의 Secrets(BAZE_API_KEY 등)를 환경 변수로 옮긴다. 내 PC에서는 .env를 쓴다."""
+    try:
+        secrets = dict(st.secrets)
+    except Exception:  # secrets.toml이 없으면(내 PC) 그냥 넘어간다
+        return
+    for name, value in secrets.items():
+        if isinstance(value, (str, int, float)) and not os.getenv(name):
+            os.environ[name] = str(value)
+
+
+def password_gate():
+    """APP_PASSWORD가 설정돼 있으면 비밀번호를 맞힌 사람만 쓰게 한다.
+
+    인터넷에 올린 앱은 링크만 알면 누구나 열 수 있고, 요청마다 내 BAZE 크레딧이 쓰이기 때문이다.
+    """
+    expected = os.getenv("APP_PASSWORD", "").strip()
+    if not expected or ss.get("authed"):
+        return
+    with st.container(key="hero"):
+        st.markdown("## :material/lock: 냉장고를 부탁해")
+        st.caption("이 앱은 AI 사용료가 드는 과제용 데모라 접속 비밀번호가 필요합니다. 비밀번호는 과제 제출 시 함께 안내합니다.")
+    with st.form("login"):
+        typed = st.text_input("접속 비밀번호", type="password")
+        if st.form_submit_button("들어가기", icon=":material/login:", type="primary", width="stretch"):
+            if hmac.compare_digest(typed.strip().encode(), expected.encode()):
+                ss["authed"] = True
+                st.rerun()
+            st.error("비밀번호가 맞지 않습니다.", icon=":material/error:")
+    st.stop()
+
+
+load_cloud_secrets()
 config = load_config()
 ss = st.session_state
+password_gate()
 ss.setdefault("nav", PAGE_SCAN)
 # 위젯 기본값은 여기서 한 번만 정한다(위젯에 default까지 주면 Streamlit이 경고를 띄움).
 # 다른 화면으로 갔다 와도 지워지지 않게 매번 다시 저장해 둔다(Streamlit은 안 그려진 위젯 값을 버림).

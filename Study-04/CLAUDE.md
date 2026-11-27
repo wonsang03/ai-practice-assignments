@@ -28,3 +28,6 @@ python -m streamlit run app.py     # 또는 run.bat
 - 아이콘은 이모지 대신 Material 아이콘(`:material/이름:`)을 쓴다. 글꼴·색은 `.streamlit/config.toml`의 `[theme]`에서 정한다.
 - 화면과 무관한 로직은 `app.py` 밖 모듈로 빼고 테스트를 붙인다. 테스트에서 실제 API를 호출하지 않는다.
 - 요청마다 BAZE 크레딧이 쓰인다. 자동 재시도 루프를 만들지 않는다.
+- 배포: Streamlit Community Cloud(`Study-04/app.py`). 키·비밀번호는 클라우드 Secrets에 두고 `load_cloud_secrets()`가 환경 변수로 옮긴다.
+  `APP_PASSWORD`가 있으면 `password_gate()`가 본 화면 전에 비밀번호를 묻는다(공개 링크로 크레딧이 새는 것 방지).
+  클라우드는 저장소 루트에서 실행되므로 테마는 루트 `.streamlit/config.toml`과 이 폴더의 것을 같게 유지한다. `server.address`는 config에 넣지 않는다(클라우드 배포가 깨짐).

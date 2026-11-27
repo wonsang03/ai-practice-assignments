@@ -1,7 +1,7 @@
 # 설치: pip install -r requirements.txt
 
 # 웹 화면 (1단계 재료 인식)
-streamlit>=1.37
+streamlit>=1.50
 
 # BAZE API 호출과 .env 읽기
 requests>=2.31
