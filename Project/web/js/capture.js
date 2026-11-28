@@ -2,7 +2,9 @@
  * 앱 안 360° 가이드 촬영: 카메라 + 방향 센서(DeviceOrientation)로 사진마다 방향을 기록하고 이어 붙인다.
  * - 방 가운데 서서 휴대폰을 세로로 들고 제자리에서 돈다. 화면의 다음 목표 점에 가운데 원을 맞추고
  *   잠깐 멈추면 저절로 찍힌다(셔터를 눌러도 됨).
- * - 기본 12장: 30°마다 한 장, 바닥 모서리가 잘 담기도록 10° 아래를 본다. '천장도 찍기'를 켜면 위쪽 6장을 더 찍는다.
+ * - 기본 18장: 30°마다 10° 아래로 12장(바닥 모서리) + 60°마다 40° 위로 6장(천장 모서리).
+ *   위쪽 6장이 없으면 천장 띠가 비어 AI(HorizonNet) 모서리 오차가 평균 14 cm → 32 cm로 커진다(tests/eval_capture.py).
+ *   진행 표시를 누르면 위쪽 6장을 끌 수 있다(급할 때).
  * - 아이폰은 방향 센서를 쓰려면 버튼을 누른 순간 권한을 물어야 한다(그래서 openCapture를 클릭 처리 안에서 바로 부른다).
  * 카메라 축 규칙은 docs/DESIGN.md 6장, 센서 각도 정의는 W3C DeviceOrientation(알파·베타·감마 = Z-X'-Y'').
  */
@@ -53,7 +55,7 @@ export function cameraPose(alpha, beta, gamma, screenAngle) {
 export function openCapture({ onDone, onToast }) {
   const root = $("#capture"), video = $("#cap-video"), guide = $("#cap-guide"), ring = $("#cap-ring");
   const msg = $("#cap-msg"), progress = $("#cap-progress"), shutter = $("#cap-shutter"), finishBtn = $("#cap-finish");
-  const cap = { shots: [], pose: null, yaw0: null, holdSince: 0, stream: null, upper: false, running: true, lastRate: 0 };
+  const cap = { shots: [], pose: null, yaw0: null, holdSince: 0, stream: null, upper: true, running: true, lastRate: 0 };
 
   // 아이폰: 클릭 직후(await 전에) 권한을 물어야 한다
   const permission = typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function"
@@ -136,7 +138,9 @@ export function openCapture({ onDone, onToast }) {
     const total = targets().length, done = targets().filter(isDone).length;
     progress.textContent = `${done} / ${total}`;
     finishBtn.disabled = cap.shots.length < Math.min(10, total);
-    if (done >= total) msg.textContent = "다 찍었어요! '이어 붙이기'를 눌러 주세요." + (cap.upper ? "" : " (천장까지 정확히 재려면 위쪽 6장을 더 찍을 수 있어요)");
+    const lowerDone = targets().filter((t) => t.ring === 0).every(isDone);
+    if (done >= total) msg.textContent = "다 찍었어요! '이어 붙이기'를 눌러 주세요.";
+    else if (cap.upper && lowerDone) msg.textContent = "아래쪽 한 바퀴 끝! 이제 휴대폰을 위로 들어 천장 쪽 6장을 찍어 주세요.";
   }
 
   function tick(now) {
@@ -268,8 +272,8 @@ export function openCapture({ onDone, onToast }) {
   }
   root.addEventListener("click", onClick);
   shutter.addEventListener("click", grab);
-  // 위쪽 6장 추가: 진행 표시(0 / 12)를 누르면 켜고 끈다(화면을 단순하게 두려고 버튼을 따로 두지 않음)
-  progress.onclick = () => { cap.upper = !cap.upper; updateUi(); onToast(cap.upper ? "천장 쪽 6장도 찍어요(천장 높이가 더 정확해져요)." : "천장 쪽 촬영을 껐어요."); };
+  // 위쪽 6장 켜기·끄기: 진행 표시(0 / 18)를 누른다(화면을 단순하게 두려고 버튼을 따로 두지 않음)
+  progress.onclick = () => { cap.upper = !cap.upper; updateUi(); onToast(cap.upper ? "천장 쪽 6장도 찍어요." : "천장 쪽 촬영을 껐어요. AI 모서리 찾기가 덜 정확해져요."); };
 
   updateUi();
   start();
