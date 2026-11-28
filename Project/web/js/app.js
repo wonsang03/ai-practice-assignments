@@ -28,10 +28,20 @@ function toast(msg) {
 }
 on("toast", toast);
 
-function camHeight() {
-  const v = parseFloat($("#cam-height").value);
-  return v > 0.4 && v < 2.3 ? v : 1.4;
+// 휴대폰을 든 높이는 사람들이 잘 모르므로 키로 어림한다. 화면을 보며 세로로 든 휴대폰은 대략 어깨와 턱 사이(키 × 0.84).
+const PHONE_HEIGHT_RATIO = 0.84;
+function userHeightCm() {
+  const v = parseFloat($("#user-height").value);
+  return v >= 120 && v <= 210 ? v : 170;
 }
+function camHeight() { return Math.round(userHeightCm() * PHONE_HEIGHT_RATIO) / 100; }
+function showPhoneHeight() { $("#phone-height").textContent = camHeight().toFixed(2); }
+try { const saved = localStorage.getItem("banglog-user-height"); if (saved) $("#user-height").value = saved; } catch (e) { /* 저장이 막힌 환경 */ }
+showPhoneHeight();
+$("#user-height").addEventListener("input", () => {
+  showPhoneHeight();
+  try { localStorage.setItem("banglog-user-height", String(userHeightCm())); } catch (e) { /* 무시 */ }
+});
 
 function goStep(step) {
   if (step !== "capture" && !state.room) return;
@@ -44,12 +54,21 @@ function goStep(step) {
   if (step === "view") show3D();
 }
 
+/** 핀·3D로 넘어가면 안 되는 이유(없으면 빈 문자열). 기본 사각형 그대로면 3D가 실제 방과 달라 보인다. */
+function notReadyReason() {
+  if (!state.room) return "먼저 사진을 넣어 주세요.";
+  if (G.isDefaultBox(state.room)) return "먼저 주황 점을 사진 속 바닥 모서리에 맞춰 주세요(지금 사각형은 시작용이에요).";
+  const errs = G.validateRoom(state.room);
+  return errs.length ? errs[0] : "";
+}
+
 function updateStepButtons() {
-  const has = !!state.room;
+  const has = !!state.room, blocked = !!notReadyReason();
   $$(".step").forEach((b) => {
     if (b.dataset.step === "capture") return;
-    b.disabled = !has || (b.dataset.step !== "edit" && G.validateRoom(state.room).length > 0);
+    b.disabled = !has || (b.dataset.step !== "edit" && blocked);
   });
+  $("#fit-banner").hidden = !(has && G.isDefaultBox(state.room));
 }
 
 $$(".step").forEach((b) => b.addEventListener("click", () => goStep(b.dataset.step)));
@@ -59,8 +78,8 @@ async function startWithPano(blob, source, truth) {
   try {
     await setPano(blob, source);
   } catch (e) { toast(e.message); return; }
+  // 예시 방은 정답의 카메라 높이를 쓴다(정확도 비교가 키 입력에 흔들리지 않게)
   const room = G.defaultRoom(truth ? truth.camera.height : camHeight());
-  if (truth) $("#cam-height").value = truth.camera.height.toFixed(2);
   room.pano = { width: state.pano.naturalWidth, height: state.pano.naturalHeight, source };
   state.room = room;
   state.sampleTruth = truth || null;
@@ -71,9 +90,11 @@ async function startWithPano(blob, source, truth) {
   pano.resetView();
   const h = await AI.health();
   setAiAvailability(h);
-  setStatus(h.ok && h.layout
-    ? "AI 서버가 연결되어 있어요. 'AI 모서리 찾기'를 누르거나, 주황 점을 직접 끌어 방 모서리를 맞춰 주세요."
-    : "기본 사각형을 놓아 두었어요. 주황 점을 사진 속 바닥 모서리에 맞춰 끌어 주세요(모서리가 더 있으면 '모서리 추가').");
+  if (h.ok && h.layout) {
+    runAi();   // 서버가 있으면 바로 AI로 맞춘다(누를 단추를 하나 줄임). 결과는 직접 고칠 수 있다.
+  } else {
+    setStatus("주황 점 4개를 사진 속 바닥 모서리에 맞춰 끌어 주세요. 모서리가 더 있으면 '모서리 추가'를 눌러요.");
+  }
 }
 
 $("#file-pano").addEventListener("change", (e) => {
@@ -123,7 +144,6 @@ async function offerResume() {
       await setPano(saved.panoBlob, saved.panoSource || "upload");
       state.room = saved.room;
       state.sampleTruth = saved.sampleTruth || null;
-      $("#cam-height").value = state.room.camera.height.toFixed(2);
       clearHistory();
       roomChanged({ resumed: true });
       goStep("edit");
@@ -140,51 +160,52 @@ function setStatus(msg, kind) {
   s.className = "status" + (kind ? " is-" + kind : "");
 }
 
+let aiHealth = null;
+/** AI 서버가 있으면 'AI로 방 맞추기' 단추를 보이고, 없으면 숨긴다(누를 수 없는 단추는 헷갈리기만 한다). */
 function setAiAvailability(h) {
-  const layout = $('[data-action="ai-layout"]'), furn = $('[data-action="ai-furniture"]');
-  layout.disabled = !(h && h.ok && h.layout);
-  furn.disabled = !(h && h.ok && h.furniture);
-  const why = h && h.ok ? "" : ` (AI 서버 꺼짐: ${AI.serverUrl()})`;
-  layout.title = layout.disabled ? "AI 서버가 연결되지 않았어요" + why : "HorizonNet이 방 모서리를 찾아요";
-  furn.title = furn.disabled ? (h && h.ok ? "서버에 BAZE API 키가 없어요" : "AI 서버가 연결되지 않았어요" + why) : "BAZE 비전 모델이 가구·문·창 방향을 찾아요";
+  aiHealth = h;
+  const on = !!(h && h.ok && h.layout);
+  $('[data-action="ai-auto"]').hidden = !on;
+  $$("[data-ai-only]").forEach((el) => { el.hidden = !on; });
 }
 
-$('[data-action="ai-layout"]').addEventListener("click", async (e) => {
-  const btn = e.currentTarget;
+/** 방 모서리(HorizonNet) → 가구·문·창(BAZE)을 차례로 찾는다. 모서리가 바뀌면 문·창 벽 번호가 안 맞으므로 가구 찾기는 그 뒤에. */
+async function runAi() {
+  const btn = $('[data-action="ai-auto"]');
+  if (btn.disabled) return;
   btn.disabled = true;
-  setStatus("AI가 방 모서리를 찾는 중이에요… (서버를 켜고 처음 한 번은 모델을 불러오느라 20초쯤, 그다음부터는 1~2초)");
   try {
+    setStatus("AI가 방 모서리를 찾는 중이에요… (서버를 켜고 처음 한 번은 20초쯤, 그다음부터는 1~2초)");
     const r = await AI.estimateLayout(state.pano, state.room.camera.height);
     checkpoint();
     const room = state.room;
     room.corners = r.corners;
     if (r.ceilingHeight) room.ceilingHeight = r.ceilingHeight;
-    // 모서리 수가 바뀌면 문·창의 벽 번호가 맞지 않으므로 지운다
-    if (room.openings.length) { room.openings = []; toast("방 모양이 바뀌어 문·창 표시를 지웠어요. 다시 찾거나 추가해 주세요."); }
+    room.openings = [];
+    room.furniture = room.furniture.filter((f) => !f.ai);   // 다시 돌리면 AI가 놓았던 가구는 새로 찾는다
     roomChanged({ source: "ai" });
     pano.draw();
-    setStatus(`AI가 모서리 ${r.corners.length}개를 찾았어요(${r.ms ? Math.round(r.ms) + "ms" : ""}). 사진과 어긋난 점은 끌어서 고쳐 주세요.`, "ok");
+    let text = `AI가 모서리 ${r.corners.length}개를 찾았어요.`;
+    if (aiHealth && aiHealth.furniture) {
+      setStatus(text + " 이어서 가구·문·창을 찾는 중이에요… (10~30초)");
+      try {
+        const f = await AI.estimateFurniture(state.pano, state.room);
+        checkpoint();
+        state.room.furniture = state.room.furniture.concat(f.furniture);
+        state.room.openings = state.room.openings.concat(f.openings);
+        roomChanged({ source: "ai" });
+        pano.draw();
+        text += ` 가구 ${f.furniture.length}개, 문·창 ${f.openings.length}개도 놓았어요.`;
+      } catch (err) {
+        text += ` 가구 찾기는 실패했어요(${err.message}).`;
+      }
+    }
+    setStatus(text + " 사진과 어긋난 점은 끌어서 고쳐 주세요.", "ok");
   } catch (err) {
-    setStatus(err.message, "error");
+    setStatus(err.message + " 주황 점을 직접 끌어 맞춰 주세요.", "error");
   } finally { btn.disabled = false; }
-});
-
-$('[data-action="ai-furniture"]').addEventListener("click", async (e) => {
-  const btn = e.currentTarget;
-  btn.disabled = true;
-  setStatus("AI가 가구·문·창을 찾는 중이에요… (10~30초)");
-  try {
-    const r = await AI.estimateFurniture(state.pano, state.room);
-    checkpoint();
-    state.room.furniture = state.room.furniture.concat(r.furniture);
-    state.room.openings = state.room.openings.concat(r.openings);
-    roomChanged({ source: "ai" });
-    pano.draw();
-    setStatus(`가구 ${r.furniture.length}개, 문·창 ${r.openings.length}개를 놓았어요. AI는 방향만 알려 주니 도면에서 위치·크기를 사진에 맞게 고쳐 주세요.`, "ok");
-  } catch (err) {
-    setStatus(err.message, "error");
-  } finally { btn.disabled = false; }
-});
+}
+$('[data-action="ai-auto"]').addEventListener("click", runAi);
 
 const addCornerBtn = $('[data-action="add-corner"]');
 addCornerBtn.addEventListener("click", () => {
@@ -346,7 +367,6 @@ bindDim($("#cam-height-2"), () => state.room.camera.height, (v) => {
   room.furniture.forEach((f) => { f.x *= k; f.y *= k; });
   room.ceilingHeight = room.ceilingHeight * k;
   room.camera.height = v;
-  $("#cam-height").value = v.toFixed(2);
 });
 bindDim($("#ceil-height"), () => state.room.ceilingHeight || 2.4, (v) => { state.room.ceilingHeight = Math.max(1.8, Math.min(4, v)); });
 
@@ -368,15 +388,16 @@ function updateSummary() {
 }
 
 $('[data-action="go-pins"]').addEventListener("click", () => {
-  const errs = G.validateRoom(state.room);
-  if (errs.length) { toast(errs[0]); return; }
+  const why = notReadyReason();
+  if (why) { toast(why); return; }
   goStep("pins");
 });
 
 // ───── 3. 촬영 핀 ─────
+// 화각·핀 개수는 고르게 하지 않고 기본값(가로로 든 휴대폰 기본 카메라 66°, 방 전체 핀 최대 8곳)을 쓴다.
 function computePins() {
   const t0 = performance.now();
-  state.pins = P.computePins(state.room, { hfov: Number($("#opt-fov").value), maxCoveragePins: Number($("#opt-max").value) });
+  state.pins = P.computePins(state.room);
   state.pins.ms = performance.now() - t0;
   renderPins();
 }
@@ -406,10 +427,6 @@ $("#pin-list").addEventListener("click", (e) => {
   const li = e.target.closest(".pin-item");
   if (li) select({ kind: "pin", index: Number(li.dataset.pin) });
 });
-$('[data-action="recompute"]').addEventListener("click", computePins);
-$("#opt-fov").addEventListener("change", computePins);
-$("#opt-max").addEventListener("change", computePins);
-$("#show-samples").addEventListener("change", (e) => { planPins.opts.showSamples = e.target.checked; planPins.render(); });
 $('[data-action="go-view"]').addEventListener("click", () => goStep("view"));
 
 async function ensure3D() {
@@ -443,7 +460,7 @@ async function show3D() {
   if (!state.pins) state.pins = P.computePins(state.room);
   v.setPano(state.pano);
   v.setRoom(state.room, state.pins);
-  v.setOptions({ photo: $("#v-photo").checked, furniture: $("#v-furniture").checked, pins: $("#v-pins").checked, ceiling: $("#v-ceiling").checked });
+  v.setOptions({ photo: true, furniture: true, pins: true, ceiling: false });
   v.resetView(true);
   $("#view-pinbar").innerHTML = `<button type="button" data-view="overview" class="is-active">전체 보기</button>` +
     state.pins.pins.map((p) => `<button type="button" data-view="${p.id}">${p.id}. ${esc(p.label)}</button>`).join("");
@@ -459,9 +476,6 @@ $("#view-pinbar").addEventListener("click", (e) => {
   view3d.viewFromPin(p);
   $("#view-caption").textContent = `${p.id}. ${p.label} — ${p.reason}`;
 });
-["v-photo", "v-furniture", "v-pins", "v-ceiling"].forEach((id) => $("#" + id).addEventListener("change", () => {
-  if (view3d) view3d.setOptions({ photo: $("#v-photo").checked, furniture: $("#v-furniture").checked, pins: $("#v-pins").checked, ceiling: $("#v-ceiling").checked });
-}));
 $('[data-action="view-reset"]').addEventListener("click", () => {
   if (!view3d) return;
   view3d.resetView();
@@ -490,7 +504,6 @@ $("#file-project").addEventListener("change", async (e) => {
   if (!f) return;
   try {
     await importProject(JSON.parse(await f.text()));
-    $("#cam-height").value = state.room.camera.height.toFixed(2);
     goStep("edit");
     pano.resetView();
     toast("작업 파일을 불러왔어요.");

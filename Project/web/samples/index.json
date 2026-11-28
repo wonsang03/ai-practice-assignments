@@ -28,6 +28,24 @@
       "room": "small_c.json",
       "width": 2048,
       "height": 1024
+    },
+    {
+      "id": "dorm_d",
+      "title": "기숙사 D — 좁은 2인실 2.6×5.0 m",
+      "description": "옷장·책장·침대·책상이 양쪽 벽을 거의 다 가려 바닥 선이 잘 안 보이는 방. 카메라는 침대 사이 통로(1.5 m).",
+      "image": "dorm_d.jpg",
+      "room": "dorm_d.json",
+      "width": 2048,
+      "height": 1024
+    },
+    {
+      "id": "dorm_e",
+      "title": "기숙사 E — 화장실이 튀어나온 1인실",
+      "description": "현관 옆 화장실 때문에 꺾인 방(모서리 6개). 천장 2.3 m, 카메라 1.5 m.",
+      "image": "dorm_e.jpg",
+      "room": "dorm_e.json",
+      "width": 2048,
+      "height": 1024
     }
   ]
 }

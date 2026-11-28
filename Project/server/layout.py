@@ -106,11 +106,43 @@ def get_model():
     return _net
 
 
-def preprocess(pil_image):
-    """PIL 이미지 → [1, 3, 512, 1024] float 텐서 (HorizonNet inference.py와 같은 방식)."""
+# 앱이 이어 붙일 때 사진이 없는 곳을 칠하는 색(web/js/stitch.js stitchRows의 fill). 밝기 통계에서 뺀다.
+FILL_RGB = np.array([40, 40, 42], dtype=np.float32)
+
+
+def normalize_brightness(pil_image):
+    """어두운 사진을 밝게 편다. 밝은 사진은 그대로 돌려준다.
+
+    2026-11-28 실제 기숙사 사진(평균 밝기 46/255)에서 HorizonNet이 천장 높이를 4.15 m로 잡았는데,
+    밝게 편 같은 사진에서는 2.5 m 안팎으로 돌아왔다. 학습 사진(ZInD)은 밝게 찍힌 집 사진이라
+    어두운 입력에서 경계를 잘 못 찾는다. 사진이 없는 칸(앱의 회색)은 통계에서만 뺀다.
+    """
+    img = pil_image if pil_image.mode == "RGB" else pil_image.convert("RGB")
+    a = np.asarray(img, dtype=np.float32)
+    lum = a.mean(axis=2)
+    covered = np.abs(a - FILL_RGB).max(axis=2) > 4
+    vals = lum[covered]
+    if vals.size < 1000:
+        return img
+    p99, med = float(np.percentile(vals, 99)), float(np.median(vals))
+    if p99 >= 200 and med >= 90:   # 충분히 밝다(합성 예시·보통 사진은 바뀌지 않게)
+        return img
+    gain = min(3.0, 235.0 / max(p99, 1.0))
+    b = np.clip(a * gain, 0, 255)
+    med2 = min(254.0, med * gain)
+    if med2 < 100:                 # 밝게 해도 가운데 밝기가 낮으면 어두운 쪽을 더 들어 올린다(감마)
+        gamma = float(np.clip(np.log(100 / 255) / np.log(max(med2, 1.0) / 255), 0.6, 1.0))
+        b = 255 * (b / 255) ** gamma
+    return Image.fromarray((b + 0.5).astype(np.uint8), "RGB")
+
+
+def preprocess(pil_image, normalize=True):
+    """PIL 이미지 → [1, 3, 512, 1024] float 텐서 (HorizonNet inference.py와 같은 방식 + 어두운 사진 밝히기)."""
     import torch
 
     img = pil_image if pil_image.mode == "RGB" else pil_image.convert("RGB")
+    if normalize:
+        img = normalize_brightness(img)
     if img.size != (NET_W, NET_H):
         img = img.resize((NET_W, NET_H), Image.Resampling.BICUBIC)
     arr = np.asarray(img).transpose(2, 0, 1) / 255  # 원본: torch.FloatTensor([img_ori / 255])
@@ -150,18 +182,19 @@ def _valid(corners, min_count):
         np.isfinite([c["u"], c["vFloor"], c["vCeil"]]).all() and c["vCeil"] < 0.5 < c["vFloor"] for c in corners)
 
 
-def estimate_layout(pil_image, cuboid=False):
+def estimate_layout(pil_image, cuboid=False, normalize=True):
     """파노라마(PIL 이미지)에서 방 모서리를 찾는다.
 
     돌려주는 값: {"corners": [{"u", "vFloor", "vCeil"}], "model": "horizonnet-zind", "ms": 처리 시간}
     ms에는 처음 한 번의 모델 불러오기 시간은 넣지 않는다(전처리 + 추론 + 후처리).
+    normalize=False는 비교 시험용(tests/eval_capture.py --no-normalize).
     """
     net = get_model()
     import torch
     from horizonnet import inference as hn
 
     t0 = time.perf_counter()
-    x = preprocess(pil_image)
+    x = preprocess(pil_image, normalize)
     with _infer_lock, torch.no_grad():
         y_bon, y_cor = hn.run_net(net, x, torch.device("cpu"))
 

@@ -106,6 +106,26 @@ class CameraInsideTest(unittest.TestCase):
         self.assertFalse(layout.camera_inside(geometry.room_corners_to_uv(behind)))
 
 
+class BrightnessTest(unittest.TestCase):
+    """어두운 사진 밝히기(2026-11-28 실제 기숙사 사진 대응). 밝은 사진·합성 예시는 그대로여야 한다."""
+
+    def test_dark_gets_brighter_and_bright_unchanged(self):
+        rng = np.random.default_rng(0)
+        dark = Image.fromarray(rng.integers(10, 70, (64, 128, 3), dtype=np.uint8), "RGB")
+        out = np.asarray(layout.normalize_brightness(dark), dtype=np.float32)
+        self.assertGreater(out.mean(), np.asarray(dark, dtype=np.float32).mean() * 2)
+        bright = Image.open(SAMPLES / "oneroom_a.jpg").convert("RGB").resize((256, 128))
+        self.assertIs(layout.normalize_brightness(bright), bright)
+
+    def test_fill_color_is_ignored_in_stats(self):
+        # 위아래 회색 빈칸(40,40,42)이 넓어도 밝은 사진으로 본다
+        a = np.full((64, 128, 3), 200, np.uint8)
+        a[:24] = (40, 40, 42)
+        a[40:] = (40, 40, 42)
+        img = Image.fromarray(a, "RGB")
+        self.assertIs(layout.normalize_brightness(img), img)
+
+
 class WeightsCheckTest(unittest.TestCase):
     def test_missing_and_wrong_file(self):
         with tempfile.TemporaryDirectory() as d:

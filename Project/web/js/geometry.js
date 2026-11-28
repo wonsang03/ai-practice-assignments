@@ -345,12 +345,29 @@
     };
   }
 
+  var DEFAULT_BOX = [[-1.6, 2.2], [1.6, 2.2], [1.6, -2.2], [-1.6, -2.2]];
+
   /** 기본 사각형 방(AI 없이 직접 보정을 시작할 때). */
   function defaultRoom(camHeight) {
     var r = emptyRoom();
     r.camera.height = camHeight || 1.4;
-    r.corners = [[-1.6, 2.2], [1.6, 2.2], [1.6, -2.2], [-1.6, -2.2]];
+    r.corners = DEFAULT_BOX.map(function (c) { return c.slice(); });
     return r;
+  }
+
+  /**
+   * 모서리가 아직 손대지 않은 기본 사각형인지(휴대폰 높이를 바꿔 통째로 커지고 작아진 것도 포함).
+   * 2026-11-28 실제 시험에서 이 사각형이 그대로 3D가 되어 "인식이 이상하다"고 보였다. 맞추기 전에는 핀·3D로 넘어가지 않는다.
+   */
+  function isDefaultBox(room) {
+    var c = room && room.corners;
+    if (!c || c.length !== 4) return false;
+    var k = c[1][0] / DEFAULT_BOX[1][0];
+    if (!(k > 0)) return false;
+    for (var i = 0; i < 4; i++) {
+      if (Math.abs(c[i][0] - DEFAULT_BOX[i][0] * k) > 1e-6 || Math.abs(c[i][1] - DEFAULT_BOX[i][1] * k) > 1e-6) return false;
+    }
+    return true;
   }
 
   /** 저장·불러오기 전에 모양을 검사한다. 문제를 한국어 문장 목록으로 돌려준다. */
@@ -385,7 +402,7 @@
     rayToWalls: rayToWalls, normalizeAngle: normalizeAngle,
     roomFromPanoCorners: roomFromPanoCorners, panoCornersFromRoom: panoCornersFromRoom,
     wallCurve: wallCurve, segmentCurve: segmentCurve,
-    emptyRoom: emptyRoom, defaultRoom: defaultRoom, validateRoom: validateRoom
+    emptyRoom: emptyRoom, defaultRoom: defaultRoom, isDefaultBox: isDefaultBox, validateRoom: validateRoom
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.BLGeom = api;

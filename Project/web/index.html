@@ -43,25 +43,25 @@
     <!-- 1. 촬영 -->
     <section id="step-capture" class="panel" data-panel="capture">
       <div class="hero">
-        <p class="eyebrow">방 가운데에서 한 바퀴</p>
+        <p class="eyebrow">방 가운데에서 제자리 두 바퀴</p>
         <h2>360° 사진 한 장으로<br>방 도면과 촬영 자리를 만들어요</h2>
         <p class="muted">파노라마에서 방 모서리와 가구를 찾아 도면을 그리고, 방 전체가 빠짐없이 담기는 촬영 자리(핀)를 계산해 3D로 보여 줍니다.</p>
       </div>
 
       <div class="field">
-        <label for="cam-height">휴대폰을 든 높이</label>
+        <label for="user-height">내 키</label>
         <div class="field__row">
-          <input id="cam-height" type="number" inputmode="decimal" min="0.5" max="2.2" step="0.05" value="1.40">
-          <span class="unit">m</span>
+          <input id="user-height" type="number" inputmode="numeric" min="120" max="210" step="1" value="170">
+          <span class="unit">cm</span>
         </div>
-        <p class="hint">도면의 실제 크기는 이 높이로 정해집니다. 가슴 높이로 들고 찍었다면 보통 1.3~1.5 m예요.</p>
+        <p class="hint">휴대폰을 든 높이(<span id="phone-height">1.43</span> m)를 키로 어림해서 도면의 실제 크기를 정해요.</p>
       </div>
 
       <div class="cards">
         <button type="button" class="card card--primary" data-action="capture">
           <span class="card__icon"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M21 3v6h-6"/><circle cx="12" cy="12" r="3"/></svg></span>
           <span class="card__title">앱으로 360° 찍기</span>
-          <span class="card__desc">방 가운데 서서 화면 안내를 따라 제자리에서 한 바퀴 돌면 사진을 이어 붙여요. 휴대폰에서 열어 주세요.</span>
+          <span class="card__desc">불을 켜고 방 가운데에 서서, 주황 점을 따라 바닥 쪽 한 바퀴·천장 쪽 한 바퀴를 돌면 저절로 찍고 이어 붙여요. 휴대폰을 몸 가까이 두고 제자리에서 돌아 주세요.</span>
         </button>
         <label class="card">
           <span class="card__icon"><svg viewBox="0 0 24 24"><path d="M4 16l4-4 3 3 5-6 4 5"/><rect x="3" y="4" width="18" height="16" rx="2"/></svg></span>
@@ -82,9 +82,8 @@
     <!-- 2. 방 맞추기 -->
     <section id="step-edit" class="panel" data-panel="edit" hidden>
       <div class="toolbar" role="toolbar" aria-label="방 맞추기 도구">
-        <button type="button" class="tool tool--ai" data-action="ai-layout" title="방 모서리를 AI가 찾아요">AI 모서리 찾기</button>
-        <button type="button" class="tool tool--ai" data-action="ai-furniture" title="가구·문·창을 AI가 찾아요">AI 가구·문·창 찾기</button>
-        <span class="toolbar__sep"></span>
+        <button type="button" class="tool tool--ai" data-action="ai-auto" title="방 모서리와 가구·문·창을 AI가 찾아요" hidden>AI로 방 맞추기</button>
+        <span class="toolbar__sep" data-ai-only hidden></span>
         <button type="button" class="tool" data-action="add-corner" aria-pressed="false">모서리 추가</button>
         <div class="tool-menu">
           <button type="button" class="tool" data-action="toggle-add-menu" aria-haspopup="true">가구·문·창 추가 ▾</button>
@@ -92,6 +91,7 @@
         </div>
         <button type="button" class="tool" data-action="undo" title="되돌리기 (Ctrl+Z)">되돌리기</button>
       </div>
+      <p id="fit-banner" class="fit-banner" hidden><b>아직 방 모양을 맞추지 않았어요.</b> 지금 사각형은 시작용이에요. 주황 점을 사진 속 바닥 모서리(벽과 바닥이 만나는 곳)로 끌어 주세요. 맞춰야 촬영 핀과 3D로 넘어갈 수 있어요.</p>
       <p id="ai-status" class="status" role="status" aria-live="polite"></p>
 
       <div class="pano-wrap">
@@ -111,11 +111,13 @@
         <aside class="inspector" id="inspector" aria-live="polite"></aside>
       </div>
 
-      <div class="dims">
-        <label>휴대폰 높이 <input id="cam-height-2" type="number" step="0.05" min="0.5" max="2.2"> m</label>
+      <p id="room-summary" class="muted room-summary"></p>
+      <details class="dims">
+        <summary>크기가 실제와 다를 때</summary>
+        <p class="hint">도면 크기는 휴대폰을 든 높이로 정해져요. 실제 방보다 크거나 작게 나오면 이 값을 고쳐 주세요(방 모양은 그대로, 크기만 바뀌어요).</p>
+        <label>휴대폰 높이 <input id="cam-height-2" type="number" step="0.01" min="0.5" max="2.2"> m</label>
         <label>천장 높이 <input id="ceil-height" type="number" step="0.05" min="1.8" max="4"> m</label>
-        <span id="room-summary" class="muted"></span>
-      </div>
+      </details>
       <p id="room-errors" class="errors" role="alert"></p>
       <div class="next-row"><button type="button" class="btn btn--primary" data-action="go-pins">이 도면으로 촬영 핀 계산 →</button></div>
     </section>
@@ -125,18 +127,13 @@
       <div class="pins-head">
         <div>
           <h2>찍기 좋은 자리 <span id="pin-count"></span></h2>
-          <p class="muted">방 전체(벽·바닥·가구 앞면)가 빠짐없이 담기는 자리와, 놓치기 쉬운 곳을 따로 골랐어요.</p>
-        </div>
-        <div class="pins-opts">
-          <label>카메라 화각 <select id="opt-fov"><option value="60">60°</option><option value="66" selected>66° (기본)</option><option value="78">78°</option><option value="100">100° (광각)</option></select></label>
-          <label>덮는 핀 최대 <select id="opt-max"><option>4</option><option>6</option><option selected>8</option><option>10</option></select></label>
-          <button type="button" class="btn" data-action="recompute">다시 계산</button>
+          <p class="muted">방 전체(벽·바닥·가구 앞면)가 빠짐없이 담기는 자리와, 놓치기 쉬운 곳을 따로 골랐어요. 휴대폰을 가로로 들고 기본 카메라(1×)로 찍는다고 보고 계산했어요.</p>
         </div>
       </div>
       <div id="coverage" class="coverage"></div>
       <div class="pins-grid">
         <div class="plan-wrap"><svg id="plan-pins" class="plan" role="img" aria-label="핀 도면"></svg>
-          <label class="check"><input id="show-samples" type="checkbox" checked> 덮인 곳/빠진 곳 점 표시</label>
+          <p class="tiny">초록 점은 사진에 담기는 곳, 빨간 점은 빠지는 곳이에요.</p>
         </div>
         <ol id="pin-list" class="pin-list"></ol>
       </div>
@@ -148,10 +145,6 @@
       <div class="view-wrap">
         <div id="view3d" class="view3d" aria-label="3D 방"></div>
         <div class="view-tools">
-          <label class="check"><input id="v-photo" type="checkbox" checked> 사진 입히기</label>
-          <label class="check"><input id="v-furniture" type="checkbox" checked> 가구</label>
-          <label class="check"><input id="v-pins" type="checkbox" checked> 핀·시야</label>
-          <label class="check"><input id="v-ceiling" type="checkbox"> 천장</label>
           <button type="button" class="btn small" data-action="view-reset">처음 시점</button>
         </div>
         <div id="view-pinbar" class="view-pinbar" aria-label="핀 시점 보기"></div>
@@ -166,7 +159,7 @@
     <canvas id="cap-guide" class="capture__guide"></canvas>
     <div class="capture__top">
       <button type="button" class="icon-btn light" data-action="cap-close" aria-label="촬영 닫기">✕</button>
-      <span id="cap-progress" class="capture__progress">0 / 18</span>
+      <span id="cap-progress" class="capture__progress">0 / 22</span>
       <button type="button" class="icon-btn light" data-action="cap-undo" aria-label="한 장 지우기">↶</button>
     </div>
     <p id="cap-msg" class="capture__msg">방 가운데에 서서 휴대폰을 세로로 들어 주세요.</p>

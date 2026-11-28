@@ -152,8 +152,15 @@ main { max-width: 1180px; margin: 0 auto; padding: 18px 16px 72px; }
 .inspector input, .inspector select { width: 100%; padding: 7px 9px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); }
 .inspector .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .inspector .tiny { font-size: .82rem; color: var(--muted); margin: 6px 0 0; }
-.dims { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-top: 12px; font-size: .92rem; }
+.room-summary { margin: 12px 0 0; font-size: .92rem; }
+.dims { margin-top: 8px; font-size: .92rem; }
+.dims summary { cursor: pointer; color: var(--muted); font-weight: 600; padding: 4px 0; }
+.dims[open] summary { color: var(--ink); }
+.dims .hint { margin: 4px 0 8px; }
+.dims label { display: inline-flex; gap: 6px; align-items: center; margin: 0 16px 6px 0; }
 .dims input { width: 76px; padding: 6px 8px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); font-weight: 700; }
+.fit-banner { margin: 0 0 10px; padding: 10px 14px; border-radius: 12px; background: var(--accent-soft); border: 1px solid var(--accent); font-size: .92rem; line-height: 1.5; }
+.fit-banner b { color: var(--accent); }
 .errors { color: var(--bad); margin: 8px 0 0; font-size: .9rem; min-height: 1.2em; }
 
 /* 도면 SVG 요소 */
@@ -192,8 +199,6 @@ main { max-width: 1180px; margin: 0 auto; padding: 18px 16px 72px; }
 .pins-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: end; }
 .pins-head h2 { margin: 0 0 4px; font-size: 1.35rem; letter-spacing: -.02em; }
 .pins-head p { margin: 0; }
-.pins-opts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: .9rem; }
-.pins-opts select { padding: 7px 9px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); }
 .coverage { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 14px 0; }
 .cov { padding: 12px 14px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); }
 .cov b { display: block; font-size: 1.4rem; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }

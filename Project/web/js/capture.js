@@ -1,10 +1,11 @@
-/* Created: 2026-11-27
+/* Created: 2026-11-27 (2026-11-28 실제 기숙사 시험 뒤 촬영 줄·자동 촬영·자동 이어 붙이기로 고침)
  * 앱 안 360° 가이드 촬영: 카메라 + 방향 센서(DeviceOrientation)로 사진마다 방향을 기록하고 이어 붙인다.
- * - 방 가운데 서서 휴대폰을 세로로 들고 제자리에서 돈다. 화면의 다음 목표 점에 가운데 원을 맞추고
- *   잠깐 멈추면 저절로 찍힌다(셔터를 눌러도 됨).
- * - 기본 18장: 30°마다 10° 아래로 12장(바닥 모서리) + 60°마다 40° 위로 6장(천장 모서리).
- *   위쪽 6장이 없으면 천장 띠가 비어 AI(HorizonNet) 모서리 오차가 평균 14 cm → 32 cm로 커진다(tests/eval_capture.py).
- *   진행 표시를 누르면 위쪽 6장을 끌 수 있다(급할 때).
+ * - 방 가운데 서서 휴대폰을 세로로 들고 제자리에서 돈다. 화면의 주황 점에 가운데 원을 맞추고
+ *   잠깐 멈추면 저절로 찍힌다(첫 장도). 다 찍으면 저절로 이어 붙인다.
+ * - 촬영 줄(RINGS): 바닥 쪽으로 숙인 한 바퀴 + 천장 쪽으로 든 한 바퀴.
+ *   처음엔 10° 아래 12장 + 40° 위 6장이었는데, 실제 아이폰은 세로로 들면 가로 화각이 약 41°(16:9 영상)라
+ *   바닥이 −44°까지만 찍히고(좁은 방은 벽과 바닥이 만나는 선이 그보다 아래) 위쪽 6장 사이에 틈이 생겨
+ *   AI 모서리가 크게 틀렸다. 줄 각도·장수는 tests/eval_capture.py(기숙사형 합성 방, 실제 화각)로 정했다.
  * - 아이폰은 방향 센서를 쓰려면 버튼을 누른 순간 권한을 물어야 한다(그래서 openCapture를 클릭 처리 안에서 바로 부른다).
  * 카메라 축 규칙은 docs/DESIGN.md 6장, 센서 각도 정의는 W3C DeviceOrientation(알파·베타·감마 = Z-X'-Y'').
  */
@@ -12,12 +13,22 @@ const S = window.BLStitch;
 const DEG = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 
-const RING = { pitch: -10 * DEG, count: 12 };
-const UPPER = { pitch: 40 * DEG, count: 6 };
+export const RINGS = [
+  { pitch: -28 * DEG, count: 12, name: "바닥 쪽" },
+  { pitch: 25 * DEG, count: 10, name: "천장 쪽" }
+];
 const ALIGN_TOL = 4 * DEG;
 const HOLD_MS = 450;
 const MAX_SIDE = 960;            // 저장하는 사진의 긴 변(이어 붙이기 속도와 화질의 절충)
-const GUESS_HFOV = 52;           // 화각을 찾기 전 안내 화면에 쓰는 대략값(세로로 든 휴대폰의 가로 화각)
+const LONG_SIDE_FOV = 67;        // 휴대폰 기본 카메라(26 mm 환산)의 긴 변 화각. 실제 아이폰 사진에서 잰 값과 맞음
+const DARK_MEAN = 60;            // 첫 장 평균 밝기가 이보다 낮으면 불을 켜 달라고 한다(0~255)
+const START_MSG = "휴대폰을 세로로 들고 바닥 쪽으로 기울여, 주황 점을 가운데 원에 맞춰 주세요. 잠깐 멈추면 저절로 찍혀요.";
+
+/** 영상 비율로 세로 사진의 가로 화각을 어림한다(16:9면 약 41°, 4:3이면 약 53°). 정확한 값은 이어 붙일 때 찾는다. */
+function guessHfov(vw, vh) {
+  const shortOverLong = Math.min(vw, vh) / Math.max(vw, vh);
+  return 2 * Math.atan(Math.tan((LONG_SIDE_FOV / 2) * DEG) * shortOverLong) / DEG;
+}
 
 /** W3C 장치 방향(α, β, γ) → 회전 행렬(장치 좌표 → 지구 좌표 동·북·위). */
 function deviceMatrix(alpha, beta, gamma) {
@@ -52,10 +63,18 @@ export function cameraPose(alpha, beta, gamma, screenAngle) {
   return { yaw, pitch, roll };
 }
 
+/** 찍어야 할 방향 목록(첫 장 방위 기준 상대 방위). */
+export function captureTargets() {
+  const list = [];
+  RINGS.forEach((r, ri) => { for (let k = 0; k < r.count; k++) list.push({ yaw: wrap((k * 2 * Math.PI) / r.count), pitch: r.pitch, ring: ri }); });
+  return list;
+}
+
 export function openCapture({ onDone, onToast }) {
   const root = $("#capture"), video = $("#cap-video"), guide = $("#cap-guide"), ring = $("#cap-ring");
   const msg = $("#cap-msg"), progress = $("#cap-progress"), shutter = $("#cap-shutter"), finishBtn = $("#cap-finish");
-  const cap = { shots: [], pose: null, yaw0: null, holdSince: 0, stream: null, upper: true, running: true, lastRate: 0 };
+  const cap = { shots: [], pose: null, yaw0: null, holdSince: 0, stream: null, running: true, lastRate: 0, finishing: false, hfov: 45 };
+  const targets = captureTargets();
 
   // 아이폰: 클릭 직후(await 전에) 권한을 물어야 한다
   const permission = typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function"
@@ -64,21 +83,20 @@ export function openCapture({ onDone, onToast }) {
   root.hidden = false;
   document.body.style.overflow = "hidden";
 
-  function targets() {
-    const list = [];
-    for (let k = 0; k < RING.count; k++) list.push({ yaw: (k * 2 * Math.PI) / RING.count, pitch: RING.pitch, ring: 0 });
-    if (cap.upper) for (let k = 0; k < UPPER.count; k++) list.push({ yaw: (k * 2 * Math.PI) / UPPER.count, pitch: UPPER.pitch, ring: 1 });
-    return list;
-  }
   const isDone = (t) => cap.shots.some((s) => Math.abs(wrap(s.relYaw - t.yaw)) < 12 * DEG && Math.abs(s.pitch - t.pitch) < 15 * DEG);
+  const ringDone = (ri) => targets.filter((t) => t.ring === ri).every(isDone);
 
+  /** 다음에 찍을 곳. 첫 장 전에는 방위는 지금 보는 쪽, 기울기만 첫 줄에 맞춘다. 한 줄을 다 찍은 뒤 다음 줄로 넘어간다. */
   function nextTarget() {
-    if (!cap.pose || cap.yaw0 === null) return null;
+    if (!cap.pose) return null;
+    if (cap.yaw0 === null) return { yaw: wrap(cap.pose.yaw), pitch: RINGS[0].pitch, ring: 0, first: true, abs: true };
     const rel = wrap(cap.pose.yaw - cap.yaw0);
+    const ri = RINGS.findIndex((r, i) => !ringDone(i));
+    if (ri < 0) return null;
     let best = null;
-    targets().forEach((t) => {
-      if (isDone(t)) return;
-      const d = Math.abs(wrap(t.yaw - rel)) + Math.abs(t.pitch - cap.pose.pitch) * 0.5;
+    targets.forEach((t) => {
+      if (t.ring !== ri || isDone(t)) return;
+      const d = Math.abs(wrap(t.yaw - rel));
       if (!best || d < best.d) best = Object.assign({ d }, t);
     });
     return best;
@@ -107,15 +125,16 @@ export function openCapture({ onDone, onToast }) {
       msg.textContent = "카메라를 열 수 없어요. 카메라 권한을 허용하고 https 주소(GitHub Pages)에서 열어 주세요.";
       return;
     }
+    if (video.videoWidth) cap.hfov = guessHfov(video.videoWidth, video.videoHeight);
     setTimeout(() => {
       if (!cap.pose) msg.textContent = "이 기기에서는 방향 센서를 읽을 수 없어요. 휴대폰에서 열거나, 360° 사진을 올려 주세요.";
     }, 1500);
-    msg.textContent = "방 가운데에 서서 휴대폰을 세로로 들고, 셔터를 눌러 첫 장을 찍어 주세요.";
+    msg.textContent = START_MSG;
     requestAnimationFrame(tick);
   }
 
   function grab() {
-    if (!cap.pose || !video.videoWidth) return;
+    if (!cap.pose || !video.videoWidth || cap.finishing) return;
     const vw = video.videoWidth, vh = video.videoHeight;
     const scale = Math.min(1, MAX_SIDE / Math.max(vw, vh));
     const w = Math.round(vw * scale), h = Math.round(vh * scale);
@@ -124,10 +143,12 @@ export function openCapture({ onDone, onToast }) {
     const ctx = c.getContext("2d", { willReadFrequently: true });
     ctx.drawImage(video, 0, 0, w, h);
     if (cap.yaw0 === null) cap.yaw0 = cap.pose.yaw;
+    const pixels = ctx.getImageData(0, 0, w, h).data;
     cap.shots.push({
       yaw: cap.pose.yaw, relYaw: wrap(cap.pose.yaw - cap.yaw0), pitch: cap.pose.pitch, roll: cap.pose.roll,
-      width: w, height: h, pixels: ctx.getImageData(0, 0, w, h).data, hfov: GUESS_HFOV
+      width: w, height: h, pixels, hfov: cap.hfov
     });
+    if (cap.shots.length === 1 && meanBrightness(pixels) < DARK_MEAN) onToast("방이 어두워요. 불을 켜고 찍으면 방 모양을 더 정확하게 찾아요.");
     if (navigator.vibrate) navigator.vibrate(30);
     shutter.classList.add("is-ready");
     setTimeout(() => shutter.classList.remove("is-ready"), 180);
@@ -135,12 +156,13 @@ export function openCapture({ onDone, onToast }) {
   }
 
   function updateUi() {
-    const total = targets().length, done = targets().filter(isDone).length;
-    progress.textContent = `${done} / ${total}`;
-    finishBtn.disabled = cap.shots.length < Math.min(10, total);
-    const lowerDone = targets().filter((t) => t.ring === 0).every(isDone);
-    if (done >= total) msg.textContent = "다 찍었어요! '이어 붙이기'를 눌러 주세요.";
-    else if (cap.upper && lowerDone) msg.textContent = "아래쪽 한 바퀴 끝! 이제 휴대폰을 위로 들어 천장 쪽 6장을 찍어 주세요.";
+    const done = targets.filter(isDone).length;
+    progress.textContent = `${done} / ${targets.length}`;
+    finishBtn.disabled = done < Math.ceil(targets.length * 0.7);
+    if (done >= targets.length) {
+      msg.textContent = "다 찍었어요! 사진을 이어 붙이는 중…";
+      setTimeout(finish, 300);   // 마지막 장 진동·표시가 보이게 잠깐 두고 저절로 이어 붙인다
+    }
   }
 
   function tick(now) {
@@ -149,22 +171,32 @@ export function openCapture({ onDone, onToast }) {
     drawGuide();
     const t = nextTarget();
     if (!t || !cap.pose) return;
-    const rel = wrap(cap.pose.yaw - cap.yaw0);
-    const off = Math.hypot(wrap(t.yaw - rel), t.pitch - cap.pose.pitch);
-    const steady = cap.lastRate < 25 && Math.abs(cap.pose.roll) < 12 * DEG;
+    const turn = t.first ? 0 : wrap(t.yaw - wrap(cap.pose.yaw - cap.yaw0));
+    const off = Math.hypot(turn, t.pitch - cap.pose.pitch);
+    const upright = Math.abs(cap.pose.roll) < 12 * DEG;
+    const steady = cap.lastRate < 25 && upright;
     if (off < ALIGN_TOL && steady) {
       if (!cap.holdSince) cap.holdSince = now;
       if (now - cap.holdSince > HOLD_MS) { cap.holdSince = 0; grab(); }
-      msg.textContent = "그대로 멈춰 주세요…";
+      else msg.textContent = "그대로 멈춰 주세요…";
     } else {
       cap.holdSince = 0;
-      if (cap.shots.length) {
-        const turn = wrap(t.yaw - rel);
-        msg.textContent = Math.abs(cap.pose.roll) >= 12 * DEG ? "휴대폰을 똑바로 세워 주세요." :
-          Math.abs(turn) > ALIGN_TOL ? `${turn > 0 ? "오른쪽" : "왼쪽"}으로 천천히 돌아 주세요` :
-          t.pitch > cap.pose.pitch ? "조금 위를 봐 주세요" : "조금 아래를 봐 주세요";
-      }
+      const far = Math.abs(t.pitch - cap.pose.pitch) > 10 * DEG;
+      const newRing = !t.first && t.ring > 0 && targets.filter((x) => x.ring === t.ring).every((x) => !isDone(x));
+      msg.textContent = !upright ? "휴대폰을 똑바로 세워 주세요." :
+        t.first && far ? START_MSG :
+        newRing && far ? `${RINGS[t.ring - 1].name} 한 바퀴 끝! 이제 휴대폰을 ${RINGS[t.ring].name}으로 들어 주세요.` :
+        Math.abs(turn) > ALIGN_TOL ? `${turn > 0 ? "오른쪽" : "왼쪽"}으로 천천히 돌아 주세요 (${RINGS[t.ring].name})` :
+        t.pitch > cap.pose.pitch ? "조금 위로 들어 주세요" : "조금 아래로 숙여 주세요";
     }
+  }
+
+  /** 화면(영상이 object-fit: cover로 꽉 찬 상태)의 가로 화각. 점을 화면에 정확히 찍으려면 잘린 만큼을 셈한다. */
+  function screenHfov(W, H) {
+    const vw = video.videoWidth || W, vh = video.videoHeight || H;
+    const scale = Math.max(W / vw, H / vh);
+    const F = ((vw / 2) / Math.tan((cap.hfov / 2) * DEG)) * scale;
+    return 2 * Math.atan((W / 2) / F) / DEG;
   }
 
   function drawGuide() {
@@ -177,36 +209,43 @@ export function openCapture({ onDone, onToast }) {
     // 가운데 조준 원
     ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(W / 2, H / 2, 26, 0, Math.PI * 2); ctx.stroke();
-    if (!cap.pose || cap.yaw0 === null) { drawRing(); return; }
-    // 목표 점을 지금 카메라 화면에 투영
-    const shot = { yaw: cap.pose.yaw, pitch: cap.pose.pitch, roll: cap.pose.roll, width: W, height: H, hfov: GUESS_HFOV * (W / Math.min(W, H * 0.75)) };
-    const b = S.shotBasis(shot);
+    if (!cap.pose) { drawRing(); return; }
+    const b = S.shotBasis({ yaw: cap.pose.yaw, pitch: cap.pose.pitch, roll: cap.pose.roll, width: W, height: H, hfov: screenHfov(W, H) });
     const next = nextTarget();
-    targets().forEach((t) => {
-      const yawAbs = cap.yaw0 + t.yaw, c = Math.cos(t.pitch);
-      const p = S.project(b, [c * Math.sin(yawAbs), c * Math.cos(yawAbs), Math.sin(t.pitch)]);
-      if (!p) return;
-      const done = isDone(t), isNext = next && t.yaw === next.yaw && t.pitch === next.pitch;
-      ctx.beginPath(); ctx.arc(p[0], p[1], isNext ? 18 : 10, 0, Math.PI * 2);
-      ctx.fillStyle = done ? "rgba(31,157,85,.85)" : isNext ? "rgba(242,107,29,.95)" : "rgba(255,255,255,.35)";
-      ctx.fill();
-      if (done) { ctx.fillStyle = "#fff"; ctx.font = "700 14px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("✓", p[0], p[1] + 1); }
-    });
+    const dotAt = (yawAbs, pitch, style, r) => {
+      const c = Math.cos(pitch), p = S.project(b, [c * Math.sin(yawAbs), c * Math.cos(yawAbs), Math.sin(pitch)]);
+      if (!p) return null;
+      ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, Math.PI * 2); ctx.fillStyle = style; ctx.fill();
+      return p;
+    };
+    if (next && next.first) {
+      dotAt(next.yaw, next.pitch, "rgba(242,107,29,.95)", 18);
+    } else if (cap.yaw0 !== null) {
+      targets.forEach((t) => {
+        const done = isDone(t), isNext = next && t.yaw === next.yaw && t.pitch === next.pitch;
+        const p = dotAt(cap.yaw0 + t.yaw, t.pitch, done ? "rgba(31,157,85,.85)" : isNext ? "rgba(242,107,29,.95)" : "rgba(255,255,255,.35)", isNext ? 18 : 10);
+        if (p && done) { ctx.fillStyle = "#fff"; ctx.font = "700 14px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("✓", p[0], p[1] + 1); }
+      });
+    }
     drawRing();
   }
 
+  /** 아래 동그라미: 바깥 고리 = 바닥 쪽 줄, 안쪽 고리 = 천장 쪽 줄. 주황 바늘 = 지금 보는 방향. */
   function drawRing() {
-    const ctx = ring.getContext("2d"), R = 90, cx = 110, cy = 110;
+    const ctx = ring.getContext("2d"), cx = 110, cy = 110;
     ctx.clearRect(0, 0, 220, 220);
     ctx.fillStyle = "rgba(0,0,0,.45)"; ctx.beginPath(); ctx.arc(cx, cy, 104, 0, Math.PI * 2); ctx.fill();
-    targets().filter((t) => t.ring === 0).forEach((t) => {
-      const a0 = t.yaw - Math.PI / RING.count - Math.PI / 2, a1 = t.yaw + Math.PI / RING.count - Math.PI / 2;
-      ctx.beginPath(); ctx.arc(cx, cy, R, a0 + 0.04, a1 - 0.04);
-      ctx.strokeStyle = isDone(t) ? "#1f9d55" : "rgba(255,255,255,.3)"; ctx.lineWidth = 14; ctx.stroke();
+    RINGS.forEach((r, ri) => {
+      const R = ri === 0 ? 90 : 66;
+      targets.filter((t) => t.ring === ri).forEach((t) => {
+        const a0 = t.yaw - Math.PI / r.count - Math.PI / 2, a1 = t.yaw + Math.PI / r.count - Math.PI / 2;
+        ctx.beginPath(); ctx.arc(cx, cy, R, a0 + 0.04, a1 - 0.04);
+        ctx.strokeStyle = isDone(t) ? "#1f9d55" : "rgba(255,255,255,.3)"; ctx.lineWidth = 14; ctx.stroke();
+      });
     });
     if (cap.pose && cap.yaw0 !== null) {
       const a = wrap(cap.pose.yaw - cap.yaw0) - Math.PI / 2;
-      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * 70, cy + Math.sin(a) * 70);
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * 50, cy + Math.sin(a) * 50);
       ctx.strokeStyle = "#f26b1d"; ctx.lineWidth = 5; ctx.stroke();
     }
     ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(cx, cy, 6, 0, Math.PI * 2); ctx.fill();
@@ -224,43 +263,30 @@ export function openCapture({ onDone, onToast }) {
   }
 
   async function finish() {
+    if (cap.finishing || cap.shots.length < 3) return;
+    cap.finishing = true;
     finishBtn.disabled = true;
     cap.running = false;
-    msg.textContent = "카메라 화각을 맞추는 중…";
+    msg.textContent = "카메라 화각과 방향을 맞추는 중…";
     await pause();
-    const small = cap.shots.map(shrink);
-    const hfov = S.estimateHfov(small) || GUESS_HFOV;
-    msg.textContent = `화각 ${hfov.toFixed(1)}° · 방향을 다듬는 중…`;
-    await pause();
-    const yaws = S.refineYaws(small.map((s) => Object.assign({}, s, { yaw: s.yaw - cap.yaw0 })), hfov, 4);
-    const shots = cap.shots.map((s, i) => Object.assign({}, s, { yaw: yaws[i], hfov }));
-    const gains = S.exposureGains(shots, hfov);
-    const W = 2048, H = 1024, out = new Uint8ClampedArray(W * H * 4);
+    const rel = cap.shots.map((s) => Object.assign({}, s, { yaw: s.relYaw }));
+    const a = S.align(rel, { guessHfov: cap.hfov });
+    const shots = rel.map((s, i) => Object.assign({}, s, { yaw: a.yaws[i], hfov: a.hfov }));
+    const W = 2048, H = 1024, out = new Uint8ClampedArray(W * H * 4), mask = new Uint8Array(W * H);
     for (let y = 0; y < H; y += 32) {
-      S.stitchRows(shots, W, H, y, Math.min(H, y + 32), out, { hfov, gains });
+      S.stitchRows(shots, W, H, y, Math.min(H, y + 32), out, { hfov: a.hfov, gains: a.gains, mask });
       msg.textContent = `이어 붙이는 중… ${Math.round(((y + 32) / H) * 100)}%`;
       await pause();
     }
+    const brightened = S.autoLevels(out, mask) > 1.05;
+    S.fillHoles(out, mask, W, H);
     const c = document.createElement("canvas");
     c.width = W; c.height = H;
     c.getContext("2d").putImageData(new ImageData(out, W, H), 0, 0);
     const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.9));
     close();
-    onToast(`사진 ${shots.length}장을 이어 붙였어요(카메라 화각 ${hfov.toFixed(1)}°).`);
+    onToast(`사진 ${shots.length}장을 이어 붙였어요(카메라 화각 ${a.hfov.toFixed(1)}°${brightened ? ", 어두워서 밝게 폈어요" : ""}).`);
     onDone(blob);
-  }
-
-  /** 화각·방향 맞추기는 작은 사진으로 충분하다(속도). */
-  function shrink(s) {
-    const k = 160 / Math.max(s.width, s.height), w = Math.round(s.width * k), h = Math.round(s.height * k);
-    const src = document.createElement("canvas");
-    src.width = s.width; src.height = s.height;
-    src.getContext("2d").putImageData(new ImageData(s.pixels, s.width, s.height), 0, 0);
-    const c = document.createElement("canvas");
-    c.width = w; c.height = h;
-    const ctx = c.getContext("2d", { willReadFrequently: true });
-    ctx.drawImage(src, 0, 0, w, h);
-    return Object.assign({}, s, { width: w, height: h, pixels: ctx.getImageData(0, 0, w, h).data });
   }
 
   function onClick(e) {
@@ -272,11 +298,16 @@ export function openCapture({ onDone, onToast }) {
   }
   root.addEventListener("click", onClick);
   shutter.addEventListener("click", grab);
-  // 위쪽 6장 켜기·끄기: 진행 표시(0 / 18)를 누른다(화면을 단순하게 두려고 버튼을 따로 두지 않음)
-  progress.onclick = () => { cap.upper = !cap.upper; updateUi(); onToast(cap.upper ? "천장 쪽 6장도 찍어요." : "천장 쪽 촬영을 껐어요. AI 모서리 찾기가 덜 정확해져요."); };
+  progress.onclick = null;
 
   updateUi();
   start();
+}
+
+function meanBrightness(px) {
+  let s = 0, n = 0;
+  for (let i = 0; i < px.length; i += 64) { s += px[i] + px[i + 1] + px[i + 2]; n++; }
+  return s / (3 * n);
 }
 
 const pause = () => new Promise((r) => setTimeout(r, 0));
