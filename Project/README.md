@@ -120,7 +120,19 @@ run_server.bat                    # http://127.0.0.1:5005
 ```
 
 - 서버를 켠 PC의 브라우저에서 앱을 열면(GitHub Pages 주소든 로컬이든) AI 버튼이 켜집니다.
-- 휴대폰은 PC의 `127.0.0.1` 서버에 닿을 수 없습니다. 휴대폰으로 찍은 작업은 메뉴 → **작업 파일로 저장** 후 PC에서 불러와 AI를 쓰세요.
+- 휴대폰은 PC의 `127.0.0.1` 서버에 닿을 수 없습니다. 휴대폰에서 AI를 쓰려면 아래 클라우드 서버를 쓰세요(또는 메뉴 → **작업 파일로 저장** 후 PC에서 불러와 AI).
+
+### 클라우드에 올리기 (휴대폰에서 AI, 2026-12-01)
+
+AI 서버를 Hugging Face Spaces(Docker, 무료 CPU)에 올리면 GitHub Pages 앱이 휴대폰에서도 바로 AI를 씁니다.
+
+1. huggingface.co에서 **New Space** → 이름(예: `banglog-scan-ai`), SDK **Docker**(Blank), 하드웨어 **CPU basic(무료)**, **Public**.
+2. Space **Settings → Variables and secrets**: Secret `BAZE_API_KEY`(키는 직접 붙여 넣기), Variable `BAZE_BASE_URL`·`VISION_MODEL`(server/.env와 같은 값).
+3. Space 저장소를 clone하고 `python Project/tools/build_space.py <clone 폴더>`로 파일을 채운 뒤 push(키·가중치는 복사하지 않음, 가중치는 빌드할 때 원래 출처에서 받음).
+4. 앱을 `…/Project/web/?ai=https://<아이디>-banglog-scan-ai.hf.space` 로 한 번 열면 그 주소를 기억합니다(또는 `web/js/ai.js`의 `CLOUD_SERVER`에 적어 두면 Pages에서 기본으로 씀).
+
+- 공개 주소라서 서버는 방로그 웹 화면에서 온 요청만 받고(`REQUIRE_ORIGIN`), 한 사람당 10분에 30번(`RATE_LIMIT_PER_IP`), 가구 찾기는 하루 200번(`FURNITURE_DAILY_CAP`)까지입니다(`deploy/hf-space/Dockerfile`).
+- 무료 Space는 이틀쯤 안 쓰면 잠듭니다. 앱이 "AI 서버를 깨우는 중" 안내를 띄우고 최대 2분 기다립니다.
 - 가중치는 학습 데이터(Zillow Indoor) 이용 약관을 따르며 저장소에는 올리지 않습니다.
 
 ## 5. 검증
@@ -175,6 +187,7 @@ Project/
 │  ├─ js/ai.js, store.js, app.js
 │  └─ samples/             합성 예시 방(사진 + 정답 JSON)
 ├─ server/                 Flask AI 서버 (HorizonNet + BAZE)
+├─ deploy/hf-space/        Hugging Face Space용 Dockerfile·설명(tools/build_space.py로 합침)
 ├─ tools/make_synthetic.py 합성 방 렌더러(예시·테스트 데이터 생성)
 └─ tests/                  기하·핀 테스트, 이어 붙이기 검증, 렌더러 테스트
 ```

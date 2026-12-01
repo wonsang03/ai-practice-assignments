@@ -153,6 +153,7 @@ AI 서버가 없어도 ①③④⑤는 브라우저만으로 동작한다(직접
 - `space`를 보내면 프롬프트에 공간과 흔한 물건을 넣고, 같은 말을 공간에 따라 다르게 읽는다(화장실의 sink → basin, 현관의 cabinet → shoe_cabinet).
 - 오류는 HTTP 상태 코드와 `{ "error": "다음에 할 일을 알려 주는 한국어 문장" }`.
 - CORS 허용: `http://localhost:*`, `http://127.0.0.1:*`, `https://wonsang03.github.io`.
+- 공개 배포(Hugging Face Space, 2026-12-01)에서만 켜는 환경 변수: `REQUIRE_ORIGIN=1`(허용된 Origin이 없는 POST는 403), `RATE_LIMIT_PER_IP=N`(IP당 10분에 N번, 넘으면 429), `FURNITURE_DAILY_CAP=N`(하루 가구 찾기 N번, 넘으면 429). 웹앱은 Pages에서 `CLOUD_SERVER` 또는 `?ai=<주소>`로 서버를 고른다.
 - BAZE 키는 `Project/server/.env`의 `BAZE_API_KEY`(git 제외). 응답·로그에 키를 넣지 않는다.
 
 ## 8. 테스트용 합성 데이터

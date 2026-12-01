@@ -215,13 +215,30 @@ async function startWithPano(blob, source, truth) {
   roomChanged({ fresh: true });
   goStep("edit");
   pano.resetView();
-  const h = await AI.health();
-  setAiAvailability(h);
+  const h = await wakeAi();
   if (h.ok && h.layout) {
     runAi();   // 서버가 있으면 바로 AI로 맞춘다(누를 단추를 하나 줄임). 결과는 직접 고칠 수 있다.
   } else {
     setStatus("주황 점 4개를 사진 속 바닥 모서리에 맞춰 끌어 주세요. 모서리가 더 있으면 '모서리 추가'를 눌러요.");
   }
+}
+
+/**
+ * AI 서버 상태를 확인한다. 클라우드(무료 Hugging Face Space)는 한동안 안 쓰면 잠들어서 첫 요청에 1~2분 걸리므로,
+ * 답이 없으면 안내를 띄우고 5초마다 다시 물어본다(최대 2분). 내 PC 서버는 한 번만 묻는다.
+ */
+async function wakeAi() {
+  let h = await AI.health();
+  setAiAvailability(h);
+  if ((h.ok && h.layout) || !AI.isRemote()) return h;
+  for (let i = 0; i < 24 && !(h.ok && h.layout); i++) {
+    setStatus(`AI 서버를 깨우는 중이에요… (처음엔 1~2분, ${i * 5}초 지남)`);
+    await new Promise((r) => setTimeout(r, 5000));
+    h = await AI.health();
+  }
+  setAiAvailability(h);
+  if (!(h.ok && h.layout)) setStatus("AI 서버가 답하지 않아요. 잠시 뒤 'AI로 방 맞추기'를 다시 누르거나, 주황 점을 직접 끌어 맞춰 주세요.", "error");
+  return h;
 }
 
 $("#file-pano").addEventListener("change", (e) => {
@@ -301,7 +318,8 @@ let aiHealth = null;
 /** AI 서버가 있으면 'AI로 방 맞추기' 단추를 보이고, 없으면 숨긴다(누를 수 없는 단추는 헷갈리기만 한다). */
 function setAiAvailability(h) {
   aiHealth = h;
-  const on = !!(h && h.ok && h.layout);
+  // 클라우드 서버는 잠들어 있어도 단추를 보인다(누르면 깨워서 맞춤). 내 PC 서버가 꺼져 있으면 숨긴다.
+  const on = !!(h && h.ok && h.layout) || AI.isRemote();
   $('[data-action="ai-auto"]').hidden = !on;
   $$("[data-ai-only]").forEach((el) => { el.hidden = !on; });
 }
@@ -312,6 +330,11 @@ async function runAi() {
   if (btn.disabled) return;
   btn.disabled = true;
   try {
+    // 클라우드 서버가 잠들어 있으면 먼저 깨운다
+    if (AI.isRemote() && !(aiHealth && aiHealth.ok && aiHealth.layout)) {
+      const h = await wakeAi();
+      if (!(h.ok && h.layout)) return;
+    }
     setStatus("AI가 방 모서리를 찾는 중이에요… (서버를 켜고 처음 한 번은 20초쯤, 그다음부터는 1~2초)");
     const r = await AI.estimateLayout(state.pano, state.room.camera.height);
     const before = JSON.parse(JSON.stringify(state.room));   // 사용자가 골라 둔 '이어지는 곳'을 새 문·창에 옮기려고

@@ -4,11 +4,26 @@
  */
 const G = window.BLGeom;
 const KEY = "banglog-scan.server";
-export const DEFAULT_SERVER = "http://127.0.0.1:5005";
+// 2026-12-01: 휴대폰에서도 AI를 쓰도록 AI 서버를 Hugging Face Spaces에 올린다(Project/deploy/hf-space).
+// GitHub Pages에서 열면 클라우드 서버, 내 PC(localhost)에서 열면 내 PC 서버를 쓴다. ?ai=<주소>로 열면 그 주소를 기억한다.
+export const CLOUD_SERVER = "";   // 예: https://<아이디>-banglog-scan-ai.hf.space (Space를 만든 뒤 채운다)
+const LOCAL_SERVER = "http://127.0.0.1:5005";
+const onPages = typeof location !== "undefined" && /\.github\.io$/.test(location.hostname);
+export const DEFAULT_SERVER = onPages && CLOUD_SERVER ? CLOUD_SERVER : LOCAL_SERVER;
+
+(function rememberServerFromUrl() {
+  try {
+    const u = new URLSearchParams(location.search).get("ai");
+    if (u && /^https?:\/\/[^\s"'<>]+$/.test(u)) localStorage.setItem(KEY, u.replace(/\/+$/, ""));
+  } catch (e) { /* 저장이 막힌 환경 */ }
+})();
 
 export function serverUrl() {
   try { return localStorage.getItem(KEY) || DEFAULT_SERVER; } catch (e) { return DEFAULT_SERVER; }
 }
+
+/** 클라우드(https) 서버인지. 무료 Space는 한동안 안 쓰면 잠들어서 깨우는 데 1~2분 걸린다. */
+export function isRemote() { return /^https:/.test(serverUrl()); }
 
 export function setServerUrl(url) {
   try { localStorage.setItem(KEY, url.replace(/\/+$/, "")); } catch (e) { /* 저장 불가 */ }
@@ -25,7 +40,9 @@ async function call(path, init, timeoutMs) {
     return body;
   } catch (e) {
     if (e.name === "AbortError") throw new Error("AI 서버가 제때 답하지 않았어요. 잠시 후 다시 시도해 주세요.");
-    if (e instanceof TypeError) throw new Error(`AI 서버(${serverUrl()})에 연결할 수 없어요. Project/server/run_server.bat으로 서버를 켰는지 확인해 주세요. 서버 없이도 직접 맞출 수 있어요.`);
+    if (e instanceof TypeError) throw new Error(isRemote()
+      ? "AI 서버에 연결할 수 없어요. 인터넷 연결을 확인하고 잠시 뒤 다시 시도해 주세요(서버가 잠들어 있으면 깨우는 데 1~2분 걸려요). 직접 맞출 수도 있어요."
+      : `AI 서버(${serverUrl()})에 연결할 수 없어요. Project/server/run_server.bat으로 서버를 켰는지 확인해 주세요. 서버 없이도 직접 맞출 수 있어요.`);
     throw e;
   } finally {
     clearTimeout(timer);

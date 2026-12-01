@@ -287,3 +287,56 @@ class FurnitureRouteTest(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PublicModeTest(unittest.TestCase):
+    """2026-12-01: 공개 서버(Hugging Face Spaces)로 올릴 때 남이 BAZE 크레딧을 쓰지 못하게 막는 장치.
+    환경 변수로만 켜지므로 내 PC에서 쓸 때는 지금과 같다."""
+
+    LAYOUT_RESULT = {"corners": [{"u": 0.1, "vFloor": 0.7, "vCeil": 0.3}] * 4, "model": "horizonnet-zind", "ms": 5}
+
+    def make(self, **env):
+        with mock.patch.dict(os.environ, env, clear=False):
+            return server.create_app().test_client()
+
+    def post_layout(self, client, origin="https://wonsang03.github.io", ip="1.2.3.4"):
+        headers = {"X-Forwarded-For": ip}
+        if origin:
+            headers["Origin"] = origin
+        with mock.patch.object(layout, "availability", return_value=(True, None)), \
+                mock.patch.object(layout, "estimate_layout", return_value=self.LAYOUT_RESULT):
+            return client.post("/api/layout", data=upload(image_bytes(), name="p.jpg"), headers=headers)
+
+    def test_off_by_default(self):
+        c = self.make()
+        for _ in range(5):
+            self.assertEqual(self.post_layout(c, origin=None).status_code, 200)
+
+    def test_require_origin(self):
+        c = self.make(REQUIRE_ORIGIN="1")
+        res = self.post_layout(c, origin=None)
+        self.assertEqual(res.status_code, 403)
+        self.assertIn("허용되지 않은 출처", res.get_json()["error"])
+        self.assertEqual(self.post_layout(c, origin="https://evil.example").status_code, 403)
+        self.assertEqual(self.post_layout(c).status_code, 200)
+        self.assertEqual(c.get("/api/health").status_code, 200, "상태 확인은 막지 않는다")
+
+    def test_rate_limit_per_ip(self):
+        c = self.make(RATE_LIMIT_PER_IP="2")
+        self.assertEqual(self.post_layout(c, ip="1.2.3.4").status_code, 200)
+        self.assertEqual(self.post_layout(c, ip="1.2.3.4").status_code, 200)
+        res = self.post_layout(c, ip="1.2.3.4")
+        self.assertEqual(res.status_code, 429)
+        self.assertIn("잠시 후", res.get_json()["error"])
+        self.assertEqual(self.post_layout(c, ip="5.6.7.8").status_code, 200, "다른 사람은 따로 센다")
+
+    def test_furniture_daily_cap(self):
+        c = self.make(FURNITURE_DAILY_CAP="1")
+        cfg = furniture.Config(api_key=FAKE_KEY)
+        with mock.patch.object(furniture, "load_config", return_value=cfg), \
+                mock.patch.object(furniture, "detect_furniture", return_value=FURNITURE_RESULT):
+            ok = c.post("/api/furniture", data=upload(image_bytes()), headers={"Origin": "https://wonsang03.github.io"})
+            over = c.post("/api/furniture", data=upload(image_bytes()), headers={"Origin": "https://wonsang03.github.io"})
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual(over.status_code, 429)
+        self.assertIn("오늘", over.get_json()["error"])

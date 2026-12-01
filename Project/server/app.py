@@ -10,6 +10,8 @@ Created: 2026-11-27
 오류는 HTTP 상태 코드와 {"error": "다음에 할 일을 알려 주는 한국어 문장"}으로 돌려준다.
 """
 import argparse
+import os
+from collections import deque
 import io
 import logging
 import re
@@ -44,6 +46,16 @@ MSG_NOT_PANO = ("360° 등장방형 사진(가로:세로 = 2:1)만 받을 수 �
 MSG_TOO_LARGE = "사진 파일이 너무 큽니다(최대 20MB). 해상도를 줄이거나 JPG로 저장해 다시 보내 주세요."
 MSG_ORIGIN = "허용되지 않은 출처(Origin)입니다. 방로그 스캔 웹 화면(localhost 또는 wonsang03.github.io)에서 접속해 주세요."
 MSG_INTERNAL = "서버 내부 오류가 났습니다. 서버 창의 로그를 확인한 뒤 다시 시도해 주세요."
+MSG_RATE = "요청이 너무 잦습니다. 잠시 후(약 10분 뒤) 다시 시도해 주세요."
+MSG_DAILY = "오늘 쓸 수 있는 가구 찾기 횟수를 다 썼습니다. 내일 다시 쓰거나 가구를 직접 넣어 주세요."
+RATE_WINDOW_S = 600
+
+
+def _env_int(name):
+    try:
+        return max(0, int(os.getenv(name, "0") or 0))
+    except ValueError:
+        return 0
 
 
 class ApiError(Exception):
@@ -100,10 +112,38 @@ def create_app():
     app.json.ensure_ascii = False
     app.json.sort_keys = False
 
+    # ───── 공개 서버 보호(2026-12-01) ─────
+    # Hugging Face Spaces처럼 누구나 닿는 주소에 올릴 때만 환경 변수로 켠다(내 PC에서는 모두 꺼져 있음).
+    # REQUIRE_ORIGIN=1: 방로그 웹 화면(Origin)에서 온 AI 요청만 받는다(브라우저 밖 호출을 대부분 걸러 냄)
+    # RATE_LIMIT_PER_IP=N: 한 사람(IP)당 10분에 AI 요청 N번까지
+    # FURNITURE_DAILY_CAP=N: 하루 가구 찾기(BAZE 크레딧을 쓰는 요청) N번까지
+    require_origin = os.getenv("REQUIRE_ORIGIN", "").strip() in ("1", "true", "yes")
+    rate_limit = _env_int("RATE_LIMIT_PER_IP")
+    daily_cap = _env_int("FURNITURE_DAILY_CAP")
+    hits = {}                          # ip → deque[시각]
+    daily = {"day": None, "count": 0}
+
+    def client_ip():
+        fwd = request.headers.get("X-Forwarded-For", "")
+        return (fwd.split(",")[0].strip() or request.remote_addr or "?")[:64]
+
     # ───── CORS (flask-cors 없이) ─────
     @app.before_request
     def preflight():
         if request.method != "OPTIONS":
+            if request.method == "POST" and request.path.startswith("/api/"):
+                if require_origin and not is_allowed_origin(request.headers.get("Origin")):
+                    return jsonify(error=MSG_ORIGIN), 403
+                if rate_limit:
+                    now, q = time.time(), hits.setdefault(client_ip(), deque())
+                    while q and now - q[0] > RATE_WINDOW_S:
+                        q.popleft()
+                    if len(q) >= rate_limit:
+                        return jsonify(error=MSG_RATE), 429
+                    q.append(now)
+                    if len(hits) > 5000:   # 오래 쌓이지 않게
+                        for k in [k for k, v in hits.items() if not v or now - v[-1] > RATE_WINDOW_S]:
+                            hits.pop(k, None)
             return None
         if not is_allowed_origin(request.headers.get("Origin")):
             return jsonify(error=MSG_ORIGIN), 403
@@ -192,6 +232,13 @@ def create_app():
         config = furniture.load_config()
         if not config.api_key:
             raise ApiError(503, furniture.MSG_NO_KEY)
+        if daily_cap:
+            today = time.strftime("%Y-%m-%d", time.gmtime())
+            if daily["day"] != today:
+                daily.update(day=today, count=0)
+            if daily["count"] >= daily_cap:
+                raise ApiError(429, MSG_DAILY)
+            daily["count"] += 1
         t0 = time.perf_counter()
         # 공간 종류(화장실·현관…) 힌트. 모르는 값은 furniture가 무시한다.
         space = (request.form.get("space") or request.args.get("space") or "").strip()[:20] or None
