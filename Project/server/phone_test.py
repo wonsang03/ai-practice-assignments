@@ -49,22 +49,26 @@ def main() -> None:
             time.sleep(1)
         else:
             raise SystemExit("[오류] AI 서버가 켜지지 않았어요. run_server.bat으로 먼저 확인해 주세요.")
-    print("임시 https 주소를 여는 중… (serveo.net)")
-    tunnel = subprocess.Popen(
-        ["ssh", "-T", "-o", "StrictHostKeyChecking=accept-new", "-o", "ServerAliveInterval=30",
-         "-R", "80:127.0.0.1:5005", "serveo.net"],
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
-    procs.append(tunnel)
     try:
-        shown = False
-        for line in tunnel.stdout:
-            m = URL_RE.search(line)
-            if m and not shown:
-                shown = True
-                print("\n휴대폰 사파리에서 아래 링크를 여세요(한 번 열면 앱이 AI 주소를 기억해요):\n")
-                print(f"  {APP_URL}?ai={m.group(0)}\n")
-                print("시험이 끝나면 이 창에서 Ctrl+C를 누르거나 창을 닫으세요.")
-        print("[알림] 임시 주소 연결이 끊겼어요. 다시 실행해 주세요(주소가 바뀌어요).")
+        # serveo 무료 주소는 15~20분쯤 지나면 만료된다. 만료되거나 끊기면 새 주소를 열고 새 링크를 다시 보여 준다.
+        for attempt in range(1, 50):
+            print("임시 https 주소를 여는 중… (serveo.net)" if attempt == 1 else "\n주소가 만료되거나 끊겨서 새 주소를 여는 중…")
+            tunnel = subprocess.Popen(
+                ["ssh", "-T", "-o", "StrictHostKeyChecking=accept-new", "-o", "ServerAliveInterval=30",
+                 "-R", "80:127.0.0.1:5005", "serveo.net"],
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+            procs.append(tunnel)
+            for line in tunnel.stdout:
+                m = URL_RE.search(line)
+                if m and "expired" not in line:
+                    print("\n휴대폰 사파리에서 아래 링크를 여세요(한 번 열면 앱이 AI 주소를 기억해요):\n")
+                    print(f"  {APP_URL}?ai={m.group(0)}\n")
+                    print("주소는 15~20분쯤 뒤 바뀔 수 있어요. 새 링크가 나오면 그걸로 다시 여세요.")
+                    print("시험이 끝나면 이 창에서 Ctrl+C를 누르거나 창을 닫으세요.")
+                if "expired" in line:
+                    break
+            tunnel.terminate()
+            time.sleep(2)
     except KeyboardInterrupt:
         pass
     finally:
