@@ -340,3 +340,52 @@ class PublicModeTest(unittest.TestCase):
         self.assertEqual(ok.status_code, 200)
         self.assertEqual(over.status_code, 429)
         self.assertIn("오늘", over.get_json()["error"])
+
+
+class FurnitureJobTest(unittest.TestCase):
+    """2026-12-01: 가구 찾기(BAZE 10~20초)를 작업 번호로 나눈다. 무료 터널·클라우드 게이트웨이가 긴 요청을 끊어도 되게."""
+
+    def setUp(self):
+        self.client = server.create_app().test_client()
+        self.cfg = furniture.Config(api_key=FAKE_KEY)
+
+    def wait(self, job):
+        import time as _t
+        for _ in range(100):
+            res = self.client.get(f"/api/furniture/{job}")
+            if res.status_code != 202:
+                return res
+            _t.sleep(0.02)
+        self.fail("작업이 끝나지 않음")
+
+    def test_async_job_returns_result(self):
+        with mock.patch.object(furniture, "load_config", return_value=self.cfg), \
+                mock.patch.object(furniture, "detect_furniture", return_value=FURNITURE_RESULT) as det:
+            res = self.client.post("/api/furniture", data=upload(image_bytes(), **{"async": "1", "space": "bathroom"}))
+            self.assertEqual(res.status_code, 202)
+            job = res.get_json()["job"]
+            self.assertRegex(job, r"^[0-9a-f]{32}$")
+            done = self.wait(job)
+        self.assertEqual(done.status_code, 200)
+        self.assertEqual(done.get_json(), FURNITURE_RESULT)
+        self.assertEqual(det.call_args.kwargs.get("space"), "bathroom")
+
+    def test_async_job_error_and_unknown_job(self):
+        err = furniture.FurnitureError("모델 응답 시간이 초과되었습니다.", 504, "timeout")
+        with mock.patch.object(furniture, "load_config", return_value=self.cfg), \
+                mock.patch.object(furniture, "detect_furniture", side_effect=err):
+            job = self.client.post("/api/furniture", data=upload(image_bytes(), **{"async": "1"})).get_json()["job"]
+            done = self.wait(job)
+        self.assertEqual(done.status_code, 504)
+        self.assertIn("시간이 초과", done.get_json()["error"])
+        self.assertNotIn(FAKE_KEY, done.get_data(as_text=True))
+        missing = self.client.get("/api/furniture/" + "0" * 32)
+        self.assertEqual(missing.status_code, 404)
+        self.assertIn("작업", missing.get_json()["error"])
+
+    def test_sync_still_works(self):
+        with mock.patch.object(furniture, "load_config", return_value=self.cfg), \
+                mock.patch.object(furniture, "detect_furniture", return_value=FURNITURE_RESULT):
+            res = self.client.post("/api/furniture", data=upload(image_bytes()))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.get_json(), FURNITURE_RESULT)

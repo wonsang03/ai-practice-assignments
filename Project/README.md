@@ -122,6 +122,12 @@ run_server.bat                    # http://127.0.0.1:5005
 - 서버를 켠 PC의 브라우저에서 앱을 열면(GitHub Pages 주소든 로컬이든) AI 버튼이 켜집니다.
 - 휴대폰은 PC의 `127.0.0.1` 서버에 닿을 수 없습니다. 휴대폰에서 AI를 쓰려면 아래 클라우드 서버를 쓰세요(또는 메뉴 → **작업 파일로 저장** 후 PC에서 불러와 AI).
 
+### 휴대폰으로 시험하기 (내 PC + 임시 주소, 2026-12-01)
+
+`Project/server/phone_test.bat`를 더블 클릭(또는 `python phone_test.py`)하면 AI 서버를 켜고 임시 https 주소(serveo.net, 무료·계정 없음, Windows 기본 ssh 사용)를 열어
+휴대폰용 링크 `…/Project/web/?ai=<주소>`를 보여 줍니다. 휴대폰에서 그 링크를 한 번 열면 앱이 AI 주소를 기억해, 찍자마자 AI가 방 모서리·가구를 맞춥니다.
+PC가 켜져 있는 동안만 되고 주소는 켤 때마다 바뀝니다. 가구 찾기(10~20초)는 임시 주소가 긴 요청을 끊지 않게 작업 번호로 나눠 결과를 확인합니다(`POST /api/furniture` + `async=1` → `GET /api/furniture/<작업>`).
+
 ### 클라우드에 올리기 (휴대폰에서 AI, 2026-12-01)
 
 AI 서버를 Hugging Face Spaces(Docker, 무료 CPU)에 올리면 GitHub Pages 앱이 휴대폰에서도 바로 AI를 씁니다.

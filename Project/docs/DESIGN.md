@@ -150,6 +150,7 @@ AI 서버가 없어도 ①③④⑤는 브라우저만으로 동작한다(직접
 | POST | `/api/layout` | multipart `image`(등장방형), 선택 `cuboid=1` | `{ "corners": [{ "u": 0.12, "vFloor": 0.71, "vCeil": 0.31 }], "model": "horizonnet-zind", "ms": 820 }` — u 오름차순 |
 | POST | `/api/furniture` | multipart `image`, 선택 `space`(공간 종류: room·bathroom·entrance…) | `{ "items": [{ "type": "bed", "label": "침대", "u0": 0.55, "u1": 0.72, "confidence": "high" }], "openings": [{ "type": "door", "u0": 0.9, "u1": 0.98 }], "model": "google/gemma-4-31B-it" }` |
 
+- `async=1`을 보내면 `202 { "job": "<32자>" }`을 바로 돌려주고 뒤에서 처리한다. `GET /api/furniture/<job>`은 처리 중이면 202, 끝나면 결과(또는 오류 상태·메시지), 모르는 작업은 404. 결과는 10분 보관(임시 터널·게이트웨이가 긴 요청을 끊으므로).
 - `space`를 보내면 프롬프트에 공간과 흔한 물건을 넣고, 같은 말을 공간에 따라 다르게 읽는다(화장실의 sink → basin, 현관의 cabinet → shoe_cabinet).
 - 오류는 HTTP 상태 코드와 `{ "error": "다음에 할 일을 알려 주는 한국어 문장" }`.
 - CORS 허용: `http://localhost:*`, `http://127.0.0.1:*`, `https://wonsang03.github.io`.

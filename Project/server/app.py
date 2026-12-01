@@ -11,6 +11,8 @@ Created: 2026-11-27
 """
 import argparse
 import os
+import threading
+import uuid
 from collections import deque
 import io
 import logging
@@ -49,6 +51,8 @@ MSG_INTERNAL = "서버 내부 오류가 났습니다. 서버 창의 로그를 �
 MSG_RATE = "요청이 너무 잦습니다. 잠시 후(약 10분 뒤) 다시 시도해 주세요."
 MSG_DAILY = "오늘 쓸 수 있는 가구 찾기 횟수를 다 썼습니다. 내일 다시 쓰거나 가구를 직접 넣어 주세요."
 RATE_WINDOW_S = 600
+JOB_TTL_S = 600                  # 끝난 가구 찾기 작업 결과를 이만큼 보관한다
+MSG_NO_JOB = "가구 찾기 작업을 찾을 수 없습니다(10분이 지나 지워졌거나 서버가 다시 켜졌어요). 다시 시도해 주세요."
 
 
 def _env_int(name):
@@ -121,6 +125,7 @@ def create_app():
     rate_limit = _env_int("RATE_LIMIT_PER_IP")
     daily_cap = _env_int("FURNITURE_DAILY_CAP")
     hits = {}                          # ip → deque[시각]
+    jobs, jobs_lock = {}, threading.Lock()   # 가구 찾기 작업 번호 → 상태·결과
     daily = {"day": None, "count": 0}
 
     def client_ip():
@@ -239,13 +244,52 @@ def create_app():
             if daily["count"] >= daily_cap:
                 raise ApiError(429, MSG_DAILY)
             daily["count"] += 1
-        t0 = time.perf_counter()
         # 공간 종류(화장실·현관…) 힌트. 모르는 값은 furniture가 무시한다.
         space = (request.form.get("space") or request.args.get("space") or "").strip()[:20] or None
-        result = furniture.detect_furniture(img, config, space=space)
-        log.info("furniture ok space=%s items=%d openings=%d model=%s total_ms=%d", space if space in furniture.SPACE_HINTS else "-",
-                 len(result["items"]), len(result["openings"]), result["model"], (time.perf_counter() - t0) * 1000)
-        return jsonify(result)
+
+        def run():
+            t0 = time.perf_counter()
+            result = furniture.detect_furniture(img, config, space=space)
+            log.info("furniture ok space=%s items=%d openings=%d model=%s total_ms=%d", space if space in furniture.SPACE_HINTS else "-",
+                     len(result["items"]), len(result["openings"]), result["model"], (time.perf_counter() - t0) * 1000)
+            return result
+
+        # async=1: 작업 번호를 바로 돌려주고 뒤에서 처리한다. BAZE가 10~20초 걸리는데 무료 터널·클라우드 게이트웨이는
+        # 긴 요청을 중간에 끊으므로, 앱은 GET /api/furniture/<번호>로 몇 초마다 결과를 확인한다.
+        if _flag(request.form.get("async", request.args.get("async"))):
+            job = uuid.uuid4().hex
+            now = time.time()
+            with jobs_lock:
+                for k in [k for k, v in jobs.items() if now - v["t"] > JOB_TTL_S]:
+                    jobs.pop(k, None)
+                jobs[job] = {"t": now, "done": False}
+
+            def work():
+                try:
+                    out = {"done": True, "status": 200, "body": run()}
+                except furniture.FurnitureError as e:
+                    log.warning("furniture failed status=%d reason=%s", e.status, e.reason)
+                    out = {"done": True, "status": e.status, "body": {"error": str(e)}}
+                except Exception:
+                    log.exception("furniture job failed")
+                    out = {"done": True, "status": 500, "body": {"error": MSG_INTERNAL}}
+                with jobs_lock:
+                    if job in jobs:
+                        jobs[job].update(out, t=time.time())
+
+            threading.Thread(target=work, daemon=True).start()
+            return jsonify(job=job), 202
+        return jsonify(run())
+
+    @app.get("/api/furniture/<job>")
+    def api_furniture_job(job):
+        with jobs_lock:
+            j = dict(jobs.get(job) or {})
+        if not j:
+            raise ApiError(404, MSG_NO_JOB)
+        if not j["done"]:
+            return jsonify(status="running"), 202
+        return jsonify(j["body"]), j["status"]
 
     return app
 

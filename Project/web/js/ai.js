@@ -33,7 +33,15 @@ async function call(path, init, timeoutMs) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 60000);
   try {
-    const res = await fetch(serverUrl() + path, Object.assign({ signal: ctrl.signal }, init || {}));
+    let res;
+    try {
+      res = await fetch(serverUrl() + path, Object.assign({ signal: ctrl.signal }, init || {}));
+    } catch (e) {
+      // 임시 터널·클라우드는 가끔 한 번 끊긴다: 연결 오류면 2초 뒤 한 번만 다시
+      if (!(e instanceof TypeError)) throw e;
+      await new Promise((r) => setTimeout(r, 2000));
+      res = await fetch(serverUrl() + path, Object.assign({ signal: ctrl.signal }, init || {}));
+    }
     let body = null;
     try { body = await res.json(); } catch (e) { /* JSON 아님 */ }
     if (!res.ok) throw new Error((body && body.error) || `AI 서버 오류(${res.status})`);
@@ -43,6 +51,24 @@ async function call(path, init, timeoutMs) {
     if (e instanceof TypeError) throw new Error(isRemote()
       ? "AI 서버에 연결할 수 없어요. 인터넷 연결을 확인하고 잠시 뒤 다시 시도해 주세요(서버가 잠들어 있으면 깨우는 데 1~2분 걸려요). 직접 맞출 수도 있어요."
       : `AI 서버(${serverUrl()})에 연결할 수 없어요. Project/server/run_server.bat으로 서버를 켰는지 확인해 주세요. 서버 없이도 직접 맞출 수 있어요.`);
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** 가구 찾기 작업 결과: 아직이면 null, 끝났으면 결과, 실패면 오류를 던진다. */
+async function pollJob(job) {
+  const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 15000);
+  try {
+    const res = await fetch(serverUrl() + "/api/furniture/" + job, { signal: ctrl.signal });
+    let body = null;
+    try { body = await res.json(); } catch (e) { /* JSON 아님 */ }
+    if (res.status === 202) return null;
+    if (!res.ok) throw new Error((body && body.error) || `AI 서버 오류(${res.status})`);
+    return body;
+  } catch (e) {
+    if (e.name === "AbortError" || e instanceof TypeError) return null;   // 한 번 끊겨도 다음 확인에서 다시
     throw e;
   } finally {
     clearTimeout(timer);
@@ -90,7 +116,18 @@ function midTheta(u0, u1) {
  * 서버는 방위만 돌려주므로 크기·벽걸이 높이(z)는 여기서 종류 기본값으로 붙인다.
  */
 export async function estimateFurniture(img, room, spaceType) {
-  const body = await call("/api/furniture", { method: "POST", body: form(await panoBlob(img), spaceType ? { space: spaceType } : null) }, 90000);
+  // 작업 번호 방식(2026-12-01): BAZE가 10~20초 걸리는데 무료 터널·클라우드 게이트웨이는 긴 요청을 중간에 끊는다.
+  // 서버가 202 + 작업 번호를 주면 1.5초마다 결과를 확인한다(최대 2분). 예전 서버는 바로 결과를 준다.
+  let body = await call("/api/furniture", { method: "POST", body: form(await panoBlob(img), Object.assign({ async: "1" }, spaceType ? { space: spaceType } : {})) }, 60000);
+  if (body && body.job && !body.items) {
+    const job = encodeURIComponent(body.job), until = Date.now() + 120000;
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 1500));
+      const res = await pollJob(job);
+      if (res) { body = res; break; }
+      if (Date.now() > until) throw new Error("AI 가구 찾기가 너무 오래 걸려요. 잠시 후 다시 시도하거나 가구를 직접 넣어 주세요.");
+    }
+  }
   const furniture = [], openings = [];
   (body.items || []).forEach((it, i) => {
     const t = G.FURNITURE_TYPES[it.type] ? it.type : "other", def = G.FURNITURE_TYPES[t];
