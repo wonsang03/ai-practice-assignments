@@ -118,7 +118,9 @@ test("2.5D 가림: 높은 옷장 뒤 벽은 가리고, 낮은 침대 너머 벽 
 test("핀 계산: 방 대부분을 덮고, 놓치기 쉬운 곳 핀이 있고, 번호가 순서대로", () => {
   const r = sampleRoom();
   const res = P.computePins(r);
-  assert.ok(res.coverage.wall >= 0.9, `벽 덮임 ${res.coverage.wall}`);
+  // 2026-12-01: 세로 화각을 82°로 넓게 보던 버그를 고치고(실제 53°) 방 전체 핀을 6곳까지로 줄이자 이 방의 벽 덮임이
+  // 0.904 → 0.897이 됐다(기울기 −5°는 바닥이 0.73으로 떨어지고 −15°는 벽이 0.63). 빠지는 곳은 높은 벽 윗단이라 천장 모서리 핀이 맡는다.
+  assert.ok(res.coverage.wall >= 0.88, `벽 덮임 ${res.coverage.wall}`);
   assert.ok(res.coverage.floor >= 0.85, `바닥 덮임 ${res.coverage.floor}`);
   const kinds = res.pins.map((p) => p.kind);
   for (const k of ["door", "window", "closet", "ceiling"]) assert.ok(kinds.includes(k), `${k} 핀 없음`);
@@ -132,6 +134,13 @@ test("핀 계산: 방 대부분을 덮고, 놓치기 쉬운 곳 핀이 있고, �
   const firstSpecial = kinds.findIndex((k) => k !== "coverage");
   assert.ok(kinds.slice(firstSpecial).every((k) => k !== "coverage"));
   assert.ok(kinds.filter((k) => k === "coverage").length <= P.DEFAULTS.maxCoveragePins);
+  // 2026-12-01 화각 수정: 가로로 든 1× = 67°×53°(세로 비율 0.75). 세로로 드는 핀만 화각이 다르다.
+  assert.equal(P.DEFAULTS.maxCoveragePins, 6);
+  res.pins.forEach((p) => {
+    assert.ok((p.hold === "landscape" && p.hfov === 67 && p.aspect === 0.75) || p.hold === "portrait", `핀 ${p.id} 화각`);
+    assert.equal(p.height, 1.3, "기본 찍는 높이");
+  });
+  assert.ok(P.computePins(r, { shotHeight: 1.26 }).pins.every((p) => p.height === 1.26), "키로 정한 높이를 따른다");
 });
 
 test("ㄱ자 방에서도 꺾인 벽 뒤는 보이지 않는다", () => {
@@ -147,6 +156,48 @@ test("ㄱ자 방에서도 꺾인 벽 뒤는 보이지 않는다", () => {
   assert.equal(P.visibility(r, [2.5, 0], 1.4, corner, P.DEFAULTS), 0, "오른쪽 팔 끝에서 위쪽 팔의 끝 벽은 꺾인 벽에 가림");
   const res = P.computePins(r);
   assert.ok(res.coverage.wall > 0.85, `ㄱ자 방 벽 덮임 ${res.coverage.wall}`);
+});
+
+function bareRoom() {
+  const r = G.defaultRoom(1.3);
+  r.corners = [[-1.6, 2.4], [1.7, 2.4], [1.7, -2.2], [-1.6, -2.2]];
+  r.ceilingHeight = 2.4;
+  return r;
+}
+
+test("벽걸이 에어컨(z 1.9)은 그 아래 벽을 가리지 않고, 그 아래 바닥에 설 수 있다", () => {
+  const r = bareRoom();
+  // 오른쪽 벽(x=1.7)에 붙인 에어컨: rot=90°면 폭이 벽을 따라(−y), 뒤(+uy)가 벽(+x) 쪽
+  const aircon = { id: "a1", type: "aircon", label: "에어컨", x: 1.575, y: 0, w: 0.9, d: 0.25, h: 0.3, rot: Math.PI / 2 };
+  r.furniture = [aircon];
+  const low = { kind: "wall", wall: 1, p: [1.7, 0], z: 0.15, n: [-1, 0], weight: 1 };
+  assert.ok(P.visibility(r, [0, 0], 1.3, low, P.DEFAULTS) > 0, "에어컨 아래 걸레받이 쪽 벽이 보여야 함");
+  assert.equal(G.furnitureZ(aircon), 1.9);
+  assert.equal(G.occupiesFloor(aircon), false);
+  assert.equal(G.occupiesFloor({ type: "bed", x: 0, y: 0, w: 2, d: 1.1, h: 0.5, rot: 0 }), true);
+});
+
+test("샤워부스는 유리라 뒤 벽을 가리지 않는다", () => {
+  const r = bareRoom();
+  r.furniture = [{ id: "s1", type: "shower", label: "샤워부스", x: -1.15, y: 1.95, w: 0.9, d: 0.9, h: 2.0, rot: 0 }];
+  const behind = { kind: "wall", wall: 0, p: [-1.15, 2.4], z: 1.2, n: [0, -1], weight: 1 };
+  assert.ok(P.visibility(r, [0, 0], 1.3, behind, P.DEFAULTS) > 0);
+  assert.equal(G.blocksView(r.furniture[0]), false);
+  assert.equal(G.blocksView({ type: "wardrobe" }), true);
+});
+
+test("작은 화장실(0.9×1.0 m)도 방 검사를 통과한다", () => {
+  const r = G.defaultRoom(1.3);
+  r.corners = [[-0.45, 0.5], [0.45, 0.5], [0.45, -0.5], [-0.45, -0.5]];
+  assert.deepEqual(G.validateRoom(r), []);
+});
+
+test("새 물건 종류: 화장실·현관 설비와 벽걸이 높이", () => {
+  for (const t of ["toilet", "basin", "shower", "bathtub", "shoe_cabinet", "boiler", "aircon"]) assert.ok(G.FURNITURE_TYPES[t], `${t} 없음`);
+  assert.equal(G.FURNITURE_TYPES.basin.z, 0.7);
+  assert.equal(G.FURNITURE_TYPES.shoe_cabinet.inside, true);
+  assert.equal(G.FURNITURE_TYPES.kitchen.label, "주방(싱크대·화구)");
+  assert.equal(G.furnitureZ({ type: "basin", z: 0.85 }), 0.85, "가구에 적힌 z가 먼저");
 });
 
 test("방 검사: 카메라가 방 밖이면 알려 준다", () => {

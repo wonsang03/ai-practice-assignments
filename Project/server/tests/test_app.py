@@ -251,6 +251,18 @@ class FurnitureRouteTest(Base):
         self.assertIs(det.call_args.args[1], cfg)
         self.assertNotIn(FAKE_KEY, res.get_data(as_text=True))
 
+    def test_space_hint_forwarded(self):
+        """2026-12-01: 폼의 space(공간 종류)를 detect_furniture에 넘긴다. 없으면 None."""
+        cfg = furniture.Config(api_key=FAKE_KEY)
+        with mock.patch.object(furniture, "load_config", return_value=cfg), \
+                mock.patch.object(furniture, "detect_furniture", return_value=FURNITURE_RESULT) as det:
+            data = upload(image_bytes())
+            data["space"] = "bathroom"
+            self.client.post("/api/furniture", data=data)
+            self.assertEqual(det.call_args.kwargs.get("space"), "bathroom")
+            self.client.post("/api/furniture", data=upload(image_bytes()))
+            self.assertIsNone(det.call_args.kwargs.get("space"))
+
     def test_upstream_error_without_key(self):
         """BAZE가 키를 메아리친 401을 돌려줘도 응답에 키가 없다(실제 detect_furniture + 가짜 세션)."""
         cfg = furniture.Config(api_key=FAKE_KEY)
@@ -267,7 +279,7 @@ class FurnitureRouteTest(Base):
 
         real = furniture.detect_furniture
         with mock.patch.object(furniture, "load_config", return_value=cfg), \
-                mock.patch.object(furniture, "detect_furniture", side_effect=lambda img, c: real(img, c, session=Sess())):
+                mock.patch.object(furniture, "detect_furniture", side_effect=lambda img, c, **kw: real(img, c, session=Sess(), **kw)):
             res = self.client.post("/api/furniture", data=upload(image_bytes()))
         self.assertError(res, 502, "BAZE_API_KEY")
         self.assertNotIn(FAKE_KEY, res.get_data(as_text=True))

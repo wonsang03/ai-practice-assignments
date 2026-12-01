@@ -12,10 +12,15 @@ const G = window.BLGeom;
 const MAX_BOXES = 24;
 const FURN_COLOR = {
   bed: 0xd9c7b0, desk: 0xc9b79c, chair: 0xd8d2c4, wardrobe: 0xb9a58a, shelf: 0xc4b59b, kitchen: 0xc8ccd0,
-  fridge: 0xd6dadd, washer: 0xdde1e4, table: 0xcdb99a, sofa: 0xc9bfb4, tv: 0x5f646a, other: 0xd0ccc4
+  fridge: 0xd6dadd, washer: 0xdde1e4, table: 0xcdb99a, sofa: 0xc9bfb4, tv: 0x5f646a, other: 0xd0ccc4,
+  toilet: 0xf4f4f2, basin: 0xf0f0ee, shower: 0xbfd9e8, bathtub: 0xf2f2f0, shoe_cabinet: 0xc4b59b, boiler: 0xe6e6e3, aircon: 0xf5f5f3
 };
 
 const toThree = (x, y, z) => new THREE.Vector3(x, z, -y);
+// 핀 사진: 찍는 높이(키 × 0.72)·들기(가로·세로)·줌은 핀마다 다르다(2026-12-01 전에는 1.4 m·세로 4:3으로 박혀 있었다)
+const pinHeight = (p) => (p.height > 0 ? p.height : 1.4);
+const pinAspect = (p) => (p.aspect > 0 ? p.aspect : 0.75);
+const pinVfov = (p) => (2 * Math.atan(Math.tan((p.hfov * Math.PI) / 360) * pinAspect(p)) * 180) / Math.PI;
 
 const VERT = /* glsl */`
   varying vec3 vWorld;
@@ -151,14 +156,16 @@ export class View3D {
     const hc = room.camera.height, H = room.ceilingHeight || 2.4;
     this.camPos = toThree(0, 0, hc);
 
-    // 셰이더 가림 계산용 가구 상자
-    const n = Math.min(MAX_BOXES, room.furniture.length);
+    // 셰이더 가림 계산용 가구 상자. 유리 샤워부스는 뒤를 가리지 않으므로 넣지 않는다. 벽걸이는 z부터.
+    const occ = room.furniture.filter((f) => G.blocksView(f)).slice(0, MAX_BOXES);
+    const n = occ.length;
+    this.boxIndex = new Map(occ.map((f, i) => [f, i]));
     this.boxes = {
       count: n,
-      center: Array.from({ length: MAX_BOXES }, (_, i) => i < n ? toThree(room.furniture[i].x, room.furniture[i].y, room.furniture[i].h / 2) : new THREE.Vector3()),
-      half: Array.from({ length: MAX_BOXES }, (_, i) => i < n ? new THREE.Vector3(room.furniture[i].w / 2, room.furniture[i].h / 2, room.furniture[i].d / 2) : new THREE.Vector3(0.001, 0.001, 0.001)),
+      center: Array.from({ length: MAX_BOXES }, (_, i) => i < n ? toThree(occ[i].x, occ[i].y, G.furnitureZ(occ[i]) + occ[i].h / 2) : new THREE.Vector3()),
+      half: Array.from({ length: MAX_BOXES }, (_, i) => i < n ? new THREE.Vector3(occ[i].w / 2, occ[i].h / 2, occ[i].d / 2) : new THREE.Vector3(0.001, 0.001, 0.001)),
       // 가구 rot(위에서 시계 방향) = three.js Y축 기준 −rot 회전
-      rot: Array.from({ length: MAX_BOXES }, (_, i) => i < n ? -(room.furniture[i].rot || 0) : 0)
+      rot: Array.from({ length: MAX_BOXES }, (_, i) => i < n ? -(occ[i].rot || 0) : 0)
     };
 
     // 바닥
@@ -206,16 +213,20 @@ export class View3D {
 
     // 가구
     this.furnitureGroup = new THREE.Group();
-    room.furniture.forEach((f, i) => {
-      const geo = new THREE.BoxGeometry(f.w, f.h, f.d);
-      const mesh = new THREE.Mesh(geo, this.material(FURN_COLOR[f.type] || FURN_COLOR.other, i < MAX_BOXES ? i : -1));
-      mesh.position.copy(toThree(f.x, f.y, f.h / 2));
+    room.furniture.forEach((f) => {
+      const geo = new THREE.BoxGeometry(f.w, f.h, f.d), z0 = G.furnitureZ(f);
+      const glass = !G.blocksView(f);
+      const mat = glass
+        ? new THREE.MeshBasicMaterial({ color: FURN_COLOR[f.type] || FURN_COLOR.other, transparent: true, opacity: 0.25, depthWrite: false })
+        : this.material(FURN_COLOR[f.type] || FURN_COLOR.other, this.boxIndex.has(f) ? this.boxIndex.get(f) : -1);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.copy(toThree(f.x, f.y, z0 + f.h / 2));
       mesh.rotation.y = -(f.rot || 0);
       const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x1b1b1b, transparent: true, opacity: 0.55 }));
       mesh.add(edges);
       this.furnitureGroup.add(mesh);
       const label = this.textSprite(f.label || (G.FURNITURE_TYPES[f.type] || {}).label || "가구", "#ffffff", "rgba(0,0,0,0.55)");
-      label.position.copy(toThree(f.x, f.y, f.h + 0.18));
+      label.position.copy(toThree(f.x, f.y, z0 + f.h + 0.18));
       this.furnitureGroup.add(label);
     });
     this.furnitureGroup.visible = this.opts.furniture;
@@ -262,9 +273,9 @@ export class View3D {
 
   pinObject(p, room) {
     const g = new THREE.Group(), special = p.kind !== "coverage";
-    const color = special ? 0x2b7bd6 : 0xf26b1d, hc = 1.4;
+    const color = special ? 0x2b7bd6 : 0xf26b1d, hc = pinHeight(p);
     const origin = toThree(p.x, p.y, hc);
-    const dist = 0.55, hf = (p.hfov * Math.PI) / 360, vf = Math.atan(Math.tan(hf) * 4 / 3);
+    const dist = 0.55, hf = (p.hfov * Math.PI) / 360, vf = Math.atan(Math.tan(hf) * pinAspect(p));
     const f = new THREE.Vector3(...G.dirFromAngles(p.yaw, p.pitch).map((v, i) => v)).normalize();
     const fw = toThree(f.x, f.y, f.z);
     const right = new THREE.Vector3().crossVectors(fw, new THREE.Vector3(0, 1, 0)).normalize();
@@ -283,7 +294,7 @@ export class View3D {
     dot.rotation.x = -Math.PI / 2;
     dot.position.copy(toThree(p.x, p.y, 0.004));
     g.add(dot);
-    const label = this.textSprite(String(p.id), "#ffffff", special ? "#2b7bd6" : "#f26b1d", true);
+    const label = this.textSprite(String(p.no || p.id), "#ffffff", special ? "#2b7bd6" : "#f26b1d", true);
     label.position.copy(origin.clone().add(new THREE.Vector3(0, 0.22, 0)));
     g.add(label);
     g.userData.pin = p;
@@ -337,10 +348,10 @@ export class View3D {
   /** 핀의 자리·방향에서 본 모습(그 핀에서 찍을 사진의 미리보기). */
   viewFromPin(p) {
     this.pinMode = p;
-    const pos = toThree(p.x, p.y, 1.4);
+    const pos = toThree(p.x, p.y, pinHeight(p));
     const d = G.dirFromAngles(p.yaw, p.pitch);
     const target = pos.clone().add(toThree(d[0], d[1], d[2]));
-    const vfov = (2 * Math.atan(Math.tan((p.hfov * Math.PI) / 360) * 4 / 3) * 180) / Math.PI;
+    const vfov = pinVfov(p);
     this.flyTo(pos, target, vfov, false);
     this.controls.enabled = false;
   }
@@ -387,10 +398,11 @@ export class View3D {
       this.previewRenderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
       this.previewRenderer.outputColorSpace = THREE.SRGBColorSpace;
     }
-    const r = this.previewRenderer, w = 300, h = 400;
+    // 미리보기 모양 = 사진 모양(가로로 든 핀은 가로 4:3, 세로로 든 핀은 세로 3:4)
+    const r = this.previewRenderer, portrait = p.hold === "portrait", w = portrait ? 300 : 400, h = portrait ? 400 : 300;
     r.setSize(w, h, false);
-    const cam = new THREE.PerspectiveCamera((2 * Math.atan(Math.tan((p.hfov * Math.PI) / 360) * 4 / 3) * 180) / Math.PI, w / h, 0.05, 50);
-    const pos = toThree(p.x, p.y, 1.4), d = G.dirFromAngles(p.yaw, p.pitch);
+    const cam = new THREE.PerspectiveCamera(pinVfov(p), w / h, 0.05, 50);
+    const pos = toThree(p.x, p.y, pinHeight(p)), d = G.dirFromAngles(p.yaw, p.pitch);
     cam.position.copy(pos);
     cam.lookAt(pos.clone().add(toThree(d[0], d[1], d[2])));
     const pinVis = this.pinGroup ? this.pinGroup.visible : false;

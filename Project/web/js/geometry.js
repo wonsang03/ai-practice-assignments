@@ -173,14 +173,36 @@
     chair: { label: "의자", w: 0.5, d: 0.5, h: 0.9 },
     wardrobe: { label: "옷장", w: 1.0, d: 0.6, h: 2.0, inside: true },
     shelf: { label: "선반·수납장", w: 0.8, d: 0.35, h: 1.8, inside: true },
-    kitchen: { label: "주방(싱크대)", w: 1.6, d: 0.6, h: 0.9 },
+    kitchen: { label: "주방(싱크대·화구)", w: 1.6, d: 0.6, h: 0.9 },
     fridge: { label: "냉장고", w: 0.6, d: 0.65, h: 1.6 },
     washer: { label: "세탁기", w: 0.6, d: 0.6, h: 0.85 },
     table: { label: "테이블", w: 0.8, d: 0.8, h: 0.72 },
     sofa: { label: "소파", w: 1.8, d: 0.8, h: 0.8 },
     tv: { label: "TV·모니터", w: 1.0, d: 0.25, h: 0.6 },
+    // 2026-12-01 화장실·현관 설비. z = 상자 아랫면 높이(벽걸이). seeThrough = 유리라 뒤를 가리지 않음.
+    toilet: { label: "변기", w: 0.4, d: 0.65, h: 0.75 },
+    basin: { label: "세면대", w: 0.55, d: 0.45, h: 0.2, z: 0.7 },
+    shower: { label: "샤워부스", w: 0.9, d: 0.9, h: 2.0, seeThrough: true },
+    bathtub: { label: "욕조", w: 1.5, d: 0.7, h: 0.55 },
+    shoe_cabinet: { label: "신발장", w: 0.9, d: 0.35, h: 1.2, inside: true },
+    boiler: { label: "보일러", w: 0.45, d: 0.3, h: 0.7, z: 1.2 },
+    aircon: { label: "에어컨", w: 0.9, d: 0.25, h: 0.3, z: 1.9 },
     other: { label: "기타", w: 0.6, d: 0.6, h: 0.8 }
   };
+
+  function furnitureType(f) { return FURNITURE_TYPES[f && f.type] || FURNITURE_TYPES.other; }
+
+  /** 가구 상자 아랫면 높이(m). 가구에 적힌 z가 먼저, 없으면 종류 기본값(벽걸이), 아니면 바닥(0). */
+  function furnitureZ(f) {
+    if (f && typeof f.z === "number" && isFinite(f.z)) return f.z;
+    return furnitureType(f).z || 0;
+  }
+
+  /** 뒤를 가리는지(유리 샤워부스는 가리지 않는다). */
+  function blocksView(f) { return !furnitureType(f).seeThrough; }
+
+  /** 바닥을 차지하는지(1 m 넘게 떠 있는 벽걸이 아래에는 설 수 있고 바닥도 보인다). */
+  function occupiesFloor(f) { return furnitureZ(f) < 1.0; }
 
   /** 가구의 로컬 축. rot은 위에서 보면 시계 방향(yaw와 같은 방향). rot=0이면 폭이 +x, 깊이가 +y. */
   function furnitureAxes(f) {
@@ -326,12 +348,12 @@
 
   /** 가구 상자의 12개 모서리(3D 선분). */
   function furnitureEdges(f) {
-    var b = furnitureCorners(f), edges = [];
+    var b = furnitureCorners(f), edges = [], z0 = furnitureZ(f), z1 = z0 + f.h;
     for (var i = 0; i < 4; i++) {
       var a = b[i], c = b[(i + 1) % 4];
-      edges.push([[a[0], a[1], 0], [c[0], c[1], 0]]);
-      edges.push([[a[0], a[1], f.h], [c[0], c[1], f.h]]);
-      edges.push([[a[0], a[1], 0], [a[0], a[1], f.h]]);
+      edges.push([[a[0], a[1], z0], [c[0], c[1], z0]]);
+      edges.push([[a[0], a[1], z1], [c[0], c[1], z1]]);
+      edges.push([[a[0], a[1], z0], [a[0], a[1], z1]]);
     }
     return edges;
   }
@@ -378,7 +400,8 @@
       if (!Array.isArray(room.corners) || room.corners.length < 3) errors.push("방 모서리가 3개 이상 필요합니다.");
       else {
         if (!pointInPolygon([0, 0], room.corners)) errors.push("촬영 위치가 방 안에 있지 않습니다. 모서리를 다시 맞춰 주세요.");
-        if (area(room.corners) < 1) errors.push("방이 너무 작습니다(1㎡ 미만). 카메라 높이나 모서리를 확인해 주세요.");
+        // 작은 화장실·현관(1 ㎡ 남짓)도 받는다. 그보다 작으면 휴대폰 높이나 모서리가 잘못됐을 가능성이 크다.
+        if (area(room.corners) < 0.5) errors.push("공간이 너무 작습니다(0.5㎡ 미만). 휴대폰 높이나 모서리를 확인해 주세요.");
       }
       if (!(room.camera && room.camera.height > 0.3 && room.camera.height < 2.5)) errors.push("카메라 높이는 0.3~2.5 m 사이여야 합니다.");
     }
@@ -397,6 +420,7 @@
     segmentIntersectT: segmentIntersectT,
     wall: wall, walls: walls, openingEnds: openingEnds, nearestWallOffset: nearestWallOffset,
     FURNITURE_TYPES: FURNITURE_TYPES, furnitureAxes: furnitureAxes, furnitureCorners: furnitureCorners,
+    furnitureZ: furnitureZ, blocksView: blocksView, occupiesFloor: occupiesFloor,
     toFurnitureLocal: toFurnitureLocal, pointInFurniture: pointInFurniture, segmentBoxRange: segmentBoxRange,
     snapFurnitureToWall: snapFurnitureToWall, furnitureEdges: furnitureEdges,
     rayToWalls: rayToWalls, normalizeAngle: normalizeAngle,

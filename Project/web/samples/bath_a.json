@@ -1,0 +1,89 @@
+{
+  "format": "banglog-room",
+  "version": 1,
+  "units": "m",
+  "camera": {
+    "height": 1.51
+  },
+  "ceilingHeight": 2.3,
+  "corners": [
+    [
+      -0.7,
+      1.2
+    ],
+    [
+      0.7,
+      1.2
+    ],
+    [
+      0.7,
+      -0.8
+    ],
+    [
+      -0.7,
+      -0.8
+    ]
+  ],
+  "openings": [
+    {
+      "id": "o1",
+      "type": "door",
+      "wall": 2,
+      "offset": 0.3,
+      "width": 0.7,
+      "height": 2.0,
+      "sill": 0,
+      "hinge": "start"
+    },
+    {
+      "id": "o2",
+      "type": "window",
+      "wall": 1,
+      "offset": 0.2,
+      "width": 0.4,
+      "height": 0.5,
+      "sill": 1.5
+    }
+  ],
+  "furniture": [
+    {
+      "id": "f1",
+      "type": "toilet",
+      "label": "변기",
+      "x": 0.4,
+      "y": 0.875,
+      "w": 0.4,
+      "d": 0.65,
+      "h": 0.75,
+      "rot": 0.0
+    },
+    {
+      "id": "f2",
+      "type": "shower",
+      "label": "샤워부스",
+      "x": -0.3,
+      "y": 0.8,
+      "w": 0.8,
+      "d": 0.8,
+      "h": 2.0,
+      "rot": 0.0
+    },
+    {
+      "id": "f3",
+      "type": "basin",
+      "label": "세면대",
+      "x": 0.475,
+      "y": -0.05,
+      "w": 0.55,
+      "d": 0.45,
+      "h": 0.2,
+      "rot": 1.5708,
+      "z": 0.7
+    }
+  ],
+  "pano": {
+    "width": 2048,
+    "height": 1024,
+    "source": "synthetic"
+  }
+}

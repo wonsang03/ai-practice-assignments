@@ -284,3 +284,39 @@ class LoadConfigTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SpaceHintTest(unittest.TestCase):
+    """2026-12-01: 공간 종류(화장실·현관…) 힌트와 공간에 따라 달라지는 이름 읽기."""
+
+    def test_new_types_and_aliases(self):
+        for t in ("toilet", "basin", "shower", "bathtub", "shoe_cabinet", "boiler", "aircon"):
+            self.assertIn(t, furniture.FURNITURE_TYPES)
+        self.assertEqual(furniture.normalize_type("변기"), "toilet")
+        self.assertEqual(furniture.normalize_type("air conditioner"), "aircon")
+        self.assertEqual(furniture.normalize_type("shoe rack"), "shoe_cabinet")
+        self.assertEqual(furniture.normalize_type("water heater"), "boiler")
+
+    def test_space_dependent_aliases(self):
+        self.assertEqual(furniture.normalize_type("sink", "bathroom"), "basin")
+        self.assertEqual(furniture.normalize_type("싱크대", "bathroom"), "basin")
+        self.assertEqual(furniture.normalize_type("sink", None), "kitchen")
+        self.assertEqual(furniture.normalize_type("cabinet", "entrance"), "shoe_cabinet")
+        self.assertEqual(furniture.normalize_type("cabinet", None), "shelf")
+        self.assertEqual(furniture.normalize_type("sink", "unknown-space"), "kitchen")
+
+    def test_prompt_mentions_space_and_common_items(self):
+        p = furniture.build_prompt("bathroom")
+        self.assertIn("화장실", p)
+        self.assertIn("toilet(변기)", p)
+        self.assertEqual(furniture.build_prompt("weird"), furniture.build_prompt(None))
+        self.assertEqual(furniture.PROMPT, furniture.build_prompt(None))
+
+    def test_parse_and_detect_use_space(self):
+        content = '{"items": [{"type": "sink", "label": "세면대", "start": 30, "end": 50}], "openings": []}'
+        self.assertEqual(furniture.parse_response(content, "bathroom")["items"][0]["type"], "basin")
+        s = FakeSession(FakeResponse(200, ok_body(content)))
+        r = furniture.detect_furniture(pano(), CONFIG, session=s, space="bathroom")
+        self.assertEqual(r["items"][0]["type"], "basin")
+        text = s.calls[0][1]["json"]["messages"][0]["content"][0]["text"]
+        self.assertIn("화장실", text)

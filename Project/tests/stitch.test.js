@@ -73,3 +73,17 @@ test("작게 줄이기: 칸 평균으로 줄이고 비율을 지킨다", () => {
   assert.equal(s.width, 4); assert.equal(s.height, 2); assert.equal(s.yaw, 1);
   assert.equal(s.pixels[0], 0); assert.equal(s.pixels[3 * 4], 200);
 });
+
+test("세 줄이면 맨 아래 줄은 가운데 줄하고만 짝(바로 위 줄끼리만)", () => {
+  // 2026-12-01 좁은 공간 촬영 후보(−50°/0°/40°): 맨 아래와 맨 위는 겹치는 곳이 없어 짝지으면 정렬이 틀어진다
+  const D = Math.PI / 180, shots = [];
+  for (let k = 0; k < 8; k++) shots.push({ yaw: k * 45 * D, pitch: -50 * D });
+  for (let k = 0; k < 10; k++) shots.push({ yaw: k * 36 * D, pitch: 0 });
+  for (let k = 0; k < 8; k++) shots.push({ yaw: k * 45 * D, pitch: 40 * D });   // 맨 아래 줄과 방위가 똑같은 맨 위 줄
+  const pairs = S.crossRingPairs(shots);
+  assert.ok(pairs.length >= 8 + 10 - 2, `짝 ${pairs.length}`);
+  pairs.forEach(([i, j]) => {
+    const ri = i < 8 ? 0 : i < 18 ? 1 : 2, rj = j < 8 ? 0 : j < 18 ? 1 : 2;
+    assert.equal(rj - ri, 1, `줄 ${ri}–${rj} 짝`);
+  });
+});

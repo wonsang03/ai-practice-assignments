@@ -8,7 +8,8 @@ import { state, checkpoint, roomChanged, select, emit } from "./store.js";
 const G = window.BLGeom;
 const FURN_FILL = {
   bed: "#d9c7b0", desk: "#c9b79c", chair: "#d8d2c4", wardrobe: "#b9a58a", shelf: "#c4b59b", kitchen: "#c8ccd0",
-  fridge: "#d6dadd", washer: "#dde1e4", table: "#cdb99a", sofa: "#c9bfb4", tv: "#9aa0a6", other: "#d0ccc4"
+  fridge: "#d6dadd", washer: "#dde1e4", table: "#cdb99a", sofa: "#c9bfb4", tv: "#9aa0a6", other: "#d0ccc4",
+  toilet: "#eeeeec", basin: "#e9e9e6", shower: "#bfd9e8", bathtub: "#ecece9", shoe_cabinet: "#c4b59b", boiler: "#e2e2de", aircon: "#efefec"
 };
 const SNAP = 0.05;
 const snap = (x) => Math.round(x / SNAP) * SNAP;
@@ -35,7 +36,7 @@ export class PlanEditor {
     if (this.opts.mode === "pins" && state.pins) state.pins.pins.forEach((p) => pts.push([p.x, p.y]));
     pts.push([0, 0]);
     const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-    const m = 0.9; // 벽 길이 글자가 잘리지 않을 여백(m)
+    const m = 0.5; // 핀·손잡이가 잘리지 않을 여백(m)
     const minX = Math.min(...xs) - m, maxX = Math.max(...xs) + m, minY = Math.min(...ys) - m, maxY = Math.max(...ys) + m;
     const W = Math.max(280, this.svg.clientWidth || 600);
     const bw = maxX - minX, bh = maxY - minY;
@@ -79,7 +80,10 @@ export class PlanEditor {
     room.furniture.forEach((f, i) => {
       const isSel = sel.kind === "furniture" && sel.index === i && this.opts.mode === "edit";
       const c = G.furnitureCorners(f);
-      out.push(`<polygon class="furn${isSel ? " is-selected" : ""}" data-kind="furniture" data-i="${i}" fill="${FURN_FILL[f.type] || FURN_FILL.other}" fill-opacity="${this.opts.mode === "pins" ? 0.6 : 0.9}" points="${c.map((p) => this.pt(p)).join(" ")}"/>`);
+      // 벽걸이(에어컨·보일러, 1 m 넘게 떠 있음)는 점선, 유리 샤워부스는 옅게
+      const wallMounted = !G.occupiesFloor(f), glass = !G.blocksView(f);
+      const op = glass ? 0.35 : this.opts.mode === "pins" ? 0.6 : 0.9;
+      out.push(`<polygon class="furn${wallMounted ? " furn--wall" : ""}${isSel ? " is-selected" : ""}" data-kind="furniture" data-i="${i}" fill="${FURN_FILL[f.type] || FURN_FILL.other}" fill-opacity="${wallMounted ? 0.35 : op}" points="${c.map((p) => this.pt(p)).join(" ")}"/>`);
       // 앞면(로컬 −y)을 짧은 선으로 표시: 옷장 문 방향 등
       const ax = G.furnitureAxes(f), fc = G.add([f.x, f.y], G.scale(ax.uy, -f.d / 2));
       const fa = G.add(fc, G.scale(ax.ux, -f.w * 0.3)), fb = G.add(fc, G.scale(ax.ux, f.w * 0.3));
@@ -95,10 +99,9 @@ export class PlanEditor {
     });
 
     // 벽
+    // 벽 길이 글씨는 그리지 않는다(2026-12-01 사용자: 치수 필요 없음 — 휴대폰 높이로 어림한 크기라 정확해 보이는 숫자가 오해를 부른다)
     G.walls(room).forEach((w) => {
       out.push(`<line class="wall" x1="${this.X(w.a[0])}" y1="${this.Y(w.a[1])}" x2="${this.X(w.b[0])}" y2="${this.Y(w.b[1])}"/>`);
-      const mid = G.add(G.scale(G.add(w.a, w.b), 0.5), G.scale(w.inward, -0.28));
-      if (w.length * k > 40) out.push(`<text class="wall-label" x="${this.X(mid[0])}" y="${this.Y(mid[1])}">${w.length.toFixed(2)} m</text>`);
     });
 
     // 문·창
@@ -132,8 +135,8 @@ export class PlanEditor {
       });
       state.pins.pins.forEach((p) => {
         const special = p.kind !== "coverage", isSel = sel.kind === "pin" && sel.index === p.id;
-        out.push(`<circle class="pin${special ? " special" : ""}${isSel ? " is-selected" : ""}" data-kind="pin" data-i="${p.id}" cx="${this.X(p.x)}" cy="${this.Y(p.y)}" r="11"><title>${p.id}. ${esc(p.label)}</title></circle>`);
-        out.push(`<text class="pin-num" x="${this.X(p.x)}" y="${this.Y(p.y)}">${p.id}</text>`);
+        out.push(`<circle class="pin${special ? " special" : ""}${isSel ? " is-selected" : ""}" data-kind="pin" data-i="${p.id}" cx="${this.X(p.x)}" cy="${this.Y(p.y)}" r="11"><title>${p.no || p.id}. ${esc(p.label)}</title></circle>`);
+        out.push(`<text class="pin-num" x="${this.X(p.x)}" y="${this.Y(p.y)}">${p.no || p.id}</text>`);
       });
     }
 
@@ -223,6 +226,105 @@ export class PlanEditor {
     };
     svg.addEventListener("pointerup", end);
     svg.addEventListener("pointercancel", end);
+  }
+}
+
+/**
+ * 집 전체 배치도(2026-12-01): 공간마다 맞춘 방을 문 맞대기 배치(home-layout.js placeSpaces)대로 한 장에 그린다.
+ * 공간 이름·문·창·물건·핀 번호만 그리고 치수·넓이·격자는 그리지 않는다(사용자: "어디에 어디 있는지 그 정도, 치수는 필요 없음").
+ * 연결이 정해지지 않은 공간은 오른쪽(좁은 화면은 아래)에 따로 늘어놓는다. 공간이나 핀을 누르면 onSpace(id, pinId).
+ */
+const SPACE_CLASS = { room: "sp-room", living: "sp-room", kitchen: "sp-kitchen", bathroom: "sp-bath", balcony: "sp-balcony", entrance: "sp-entrance", utility: "sp-utility", other: "sp-other" };
+
+export class HomePlan {
+  constructor(svg, onSpace) {
+    this.svg = svg;
+    this.onSpace = onSpace;
+    svg.addEventListener("click", (e) => {
+      const t = e.target.closest("[data-space]");
+      if (t && this.onSpace) this.onSpace(t.dataset.space, t.dataset.pin ? Number(t.dataset.pin) : null);
+    });
+    svg.addEventListener("keydown", (e) => {
+      if ((e.key === "Enter" || e.key === " ") && e.target.dataset && e.target.dataset.space) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent("click", { bubbles: true })); }
+    });
+  }
+
+  /** spaces: 공간 목록, placement: placeSpaces 결과, pins: 집 전체 핀(list, space·no 포함) */
+  render(spaces, placement, pins) {
+    const H = window.BLHome;
+    const byId = new Map(spaces.map((s) => [s.id, s]));
+    const items = [];   // { s, pl }
+    placement.placed.forEach((pl) => items.push({ s: byId.get(pl.id), pl }));
+    // 연결 안 된 공간: 놓인 공간들 오른쪽에 차례로(위쪽 맞춤)
+    const homePts = (s, pl) => s.room.corners.map((c) => H.toHome(pl, c));
+    let maxX = -Infinity, maxY = -Infinity, minY = Infinity;
+    items.forEach(({ s, pl }) => homePts(s, pl).forEach((p) => { maxX = Math.max(maxX, p[0]); maxY = Math.max(maxY, p[1]); minY = Math.min(minY, p[1]); }));
+    if (!items.length) { maxX = -1; maxY = 0; minY = 0; }
+    let cx = maxX + 1.2;
+    placement.unlinked.forEach((id) => {
+      const s = byId.get(id), xs = s.room.corners.map((c) => c[0]), ys = s.room.corners.map((c) => c[1]);
+      const pl = { id, rot: 0, tx: cx - Math.min(...xs), ty: maxY - Math.max(...ys), loose: true };
+      items.push({ s, pl });
+      cx += Math.max(...xs) - Math.min(...xs) + 0.8;
+    });
+    if (!items.length) { this.svg.innerHTML = ""; return; }
+
+    // 화면 맞춤
+    const all = [];
+    items.forEach(({ s, pl }) => all.push(...homePts(s, pl)));
+    const xs = all.map((p) => p[0]), ys = all.map((p) => p[1]), m = 0.5;
+    const x0 = Math.min(...xs) - m, x1 = Math.max(...xs) + m, y0 = Math.min(...ys) - m, y1 = Math.max(...ys) + m;
+    const W = Math.max(300, this.svg.clientWidth || 640), k = Math.min(W / (x1 - x0), 70), Hh = Math.max(220, (y1 - y0) * k);
+    const ox = (W - (x1 - x0) * k) / 2;
+    const X = (x) => ox + (x - x0) * k, Y = (y) => (y1 - y) * k;
+    const pt = (p) => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`;
+    this.svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`);
+    this.svg.style.height = Hh + "px";
+
+    const out = [], labels = [];
+    items.forEach(({ s, pl }) => {
+      const T = (p) => H.toHome(pl, p), poly = s.room.corners.map(T);
+      out.push(`<g class="home-space ${SPACE_CLASS[s.type] || "sp-other"}${pl.loose ? " is-loose" : ""}" data-space="${esc(s.id)}" tabindex="0" role="button" aria-label="${esc(s.name)} 열기">`);
+      out.push(`<polygon class="floor" points="${poly.map(pt).join(" ")}"/>`);
+      // 물건(벽걸이는 점선, 유리 샤워부스는 옅게)
+      s.room.furniture.forEach((f) => {
+        const c = G.furnitureCorners(f).map(T), wall = !G.occupiesFloor(f);
+        out.push(`<polygon class="furn${wall ? " furn--wall" : ""}" fill="${FURN_FILL[f.type] || FURN_FILL.other}" fill-opacity="${wall || !G.blocksView(f) ? 0.35 : 0.85}" points="${c.map(pt).join(" ")}"/>`);
+        if (Math.min(f.w, f.d) * k > 24) { const q = T([f.x, f.y]); out.push(`<text class="furn-label" x="${X(q[0])}" y="${Y(q[1])}">${esc(f.label || (G.FURNITURE_TYPES[f.type] || {}).label || "")}</text>`); }
+      });
+      out.push(`<polygon class="walls" points="${poly.map(pt).join(" ")}"/>`);
+      // 문·창
+      s.room.openings.forEach((op) => {
+        const w = G.wall(s.room, op.wall), e = G.openingEnds(s.room, op).map(T);
+        if (op.type === "door") {
+          const eL = G.openingEnds(s.room, op), hingeL = op.hinge === "end" ? eL[1] : eL[0];
+          const leafL = G.add(hingeL, G.scale(w.inward, G.dist(eL[0], eL[1])));
+          const hinge = T(hingeL), other = op.hinge === "end" ? e[0] : e[1], leaf = T(leafL), r = G.dist(e[0], e[1]) * k;
+          out.push(`<line class="door-gap" x1="${X(e[0][0])}" y1="${Y(e[0][1])}" x2="${X(e[1][0])}" y2="${Y(e[1][1])}"/>`);
+          out.push(`<line class="door-leaf" x1="${X(hinge[0])}" y1="${Y(hinge[1])}" x2="${X(leaf[0])}" y2="${Y(leaf[1])}"/>`);
+          out.push(`<path class="door-arc" d="M${pt(leaf)} A${r},${r} 0 0 ${op.hinge === "end" ? 1 : 0} ${pt(other)}"/>`);
+        } else {
+          out.push(`<line class="win" x1="${X(e[0][0])}" y1="${Y(e[0][1])}" x2="${X(e[1][0])}" y2="${Y(e[1][1])}"/>`);
+          out.push(`<line class="win-inner" x1="${X(e[0][0])}" y1="${Y(e[0][1])}" x2="${X(e[1][0])}" y2="${Y(e[1][1])}"/>`);
+        }
+      });
+      // 공간 이름은 공간 위쪽 가장자리 안에(가운데는 핀이 몰려 있어 가려진다). 핀보다 나중에 그려 위에 오게 한다.
+      const sx = poly.map((q) => X(q[0])), sy = poly.map((q) => Y(q[1]));
+      const lx = (Math.min(...sx) + Math.max(...sx)) / 2, ly = Math.min(...sy) + 14;
+      labels.push(`<text class="space-label" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}">${esc(s.name)}</text>`);
+      if (pl.loose) labels.push(`<text class="space-note" x="${lx.toFixed(1)}" y="${(ly + 16).toFixed(1)}">어디에 붙는지 몰라요</text>`);
+      out.push("</g>");
+    });
+    // 핀(집 전체 번호)
+    const plOf = new Map(items.map(({ s, pl }) => [s.id, pl]));
+    (pins || []).forEach((p) => {
+      const pl = plOf.get(p.space);
+      if (!pl) return;
+      const q = H.toHome(pl, [p.x, p.y]), special = p.kind !== "coverage";
+      out.push(`<g data-space="${esc(p.space)}" data-pin="${p.id}" class="home-pin"><circle class="pin${special ? " special" : ""}" cx="${X(q[0])}" cy="${Y(q[1])}" r="10"><title>${p.no}. ${esc(p.spaceName || "")} ${esc(p.label)}</title></circle>` +
+        `<text class="pin-num" x="${X(q[0])}" y="${Y(q[1])}">${p.no}</text></g>`);
+    });
+    this.svg.innerHTML = out.join("") + labels.join("");
   }
 }
 

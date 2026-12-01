@@ -128,7 +128,7 @@ def oracle(room, d, step=0.002, tmax=12.0):
         ex, ey = design_furniture_axes(f["rot"])
         rx, ry = px - f["x"], py - f["y"]
         inb = np.nonzero((np.abs(rx * ex[0] + ry * ex[1]) <= f["w"] / 2) & (np.abs(rx * ey[0] + ry * ey[1]) <= f["d"] / 2)
-                         & (pz >= 0) & (pz <= f["h"]))[0]
+                         & (pz >= ms.furniture_z(f)) & (pz <= ms.furniture_z(f) + ms.solid_height(f)))[0]
         if inb.size:
             hits[("furniture", j)] = inb[0]
     return min(hits, key=hits.get)
@@ -250,12 +250,14 @@ class SyntheticGeometryTest(unittest.TestCase):
                     ex, ey = design_furniture_axes(f["rot"])
                     c = np.array([f["x"], f["y"]])
                     cands = []
-                    if f["h"] < h - 0.05:
-                        cands.append((c, f["h"] - 0.02))  # 윗면 가운데
-                    cands.append((c, f["h"] / 2))
+                    # 2026-12-01: 벽걸이는 z0부터, 유리 샤워부스는 받침만 단단하다(ms.solid_height)
+                    z0, hs = ms.furniture_z(f), ms.solid_height(f)
+                    if z0 + hs < h - 0.05:
+                        cands.append((c, z0 + hs - 0.02))  # 윗면 가운데
+                    cands.append((c, z0 + hs / 2))
                     for sgn in (-1, 1):
-                        cands.append((c + sgn * (f["d"] / 2 - 0.03) * ey, f["h"] / 2))
-                        cands.append((c + sgn * (f["w"] / 2 - 0.03) * ex, f["h"] / 2))
+                        cands.append((c + sgn * (f["d"] / 2 - 0.03) * ey, z0 + hs / 2))
+                        cands.append((c + sgn * (f["w"] / 2 - 0.03) * ex, z0 + hs / 2))
                     seen = 0
                     for p2, z in cands:
                         pxf, pyf = design_pixel_of_point(p2[0], p2[1], z, h)
@@ -368,6 +370,27 @@ class SyntheticFilesTest(unittest.TestCase):
                 self.assertEqual(saved, json.loads(json.dumps(ms.ROOMS[s["id"]])))
                 with Image.open(ms.SAMPLES_DIR / s["image"]) as im:
                     self.assertEqual(im.size, (2048, 1024))
+
+    def test_home_written(self):
+        """2026-12-01 합성 집: 작업 파일 v2, 공간마다 ROOMS의 방 + 문·창 to, 사진 파일이 있다."""
+        index = json.loads((ms.SAMPLES_DIR / "index.json").read_text(encoding="utf-8"))
+        self.assertEqual([h["id"] for h in index["homes"]], list(ms.HOMES))
+        for h in index["homes"]:
+            home = json.loads((ms.SAMPLES_DIR / h["project"]).read_text(encoding="utf-8"))
+            self.assertEqual((home["app"], home["version"]), ("banglog-scan", 2))
+            self.assertEqual(home, json.loads(json.dumps(ms.make_home(h["id"]))))
+            ids = {s["id"] for s in home["spaces"]}
+            for sp in home["spaces"]:
+                with self.subTest(home=h["id"], space=sp["id"]):
+                    self.assertTrue((ms.SAMPLES_DIR / sp["pano"]).is_file())
+                    ms.validate_room(sp["room"])
+                    for op in sp["room"]["openings"]:
+                        if "to" in op:
+                            self.assertTrue(op["to"] == "outside" or op["to"] in ids, op)
+            # 이어진 문은 양쪽에서 서로를 가리킨다(배치도의 문 맞대기)
+            links = {(sp["id"], op["to"]) for sp in home["spaces"] for op in sp["room"]["openings"] if op.get("to") not in (None, "outside")}
+            for a, b in links:
+                self.assertIn((b, a), links)
 
     def test_shots_written_and_consistent_with_pano(self):
         """정답 방향으로 사진 픽셀을 파노라마에 대 보면 색이 거의 같고, 의도한(잡음 전) 방향이면 더 어긋난다."""

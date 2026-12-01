@@ -1,13 +1,14 @@
-/* Created: 2026-11-27
- * 방로그 스캔 화면 흐름: 1 촬영 → 2 방 맞추기 → 3 촬영 핀 → 4 3D.
+/* Created: 2026-11-27 (2026-12-01 공간 고르기·공간 줄 추가)
+ * 방로그 스캔 화면 흐름: 0 공간 고르기 → 공간마다 1 촬영 → 2 방 맞추기 → 3 촬영 핀 → 4 3D.
  */
-import { state, on, emit, checkpoint, undo, roomChanged, select, setPano, loadSaved, clearSaved, clearHistory, exportProject, importProject, download, saveNow } from "./store.js";
+import { state, on, emit, checkpoint, undo, roomChanged, select, setPano, loadSaved, clearSaved, clearHistory, exportProject, importProject, download, saveNow,
+  currentSpace, setSpaces, switchSpace, addSpace, removeSpace, renameSpace, statusOf, restoreSaved } from "./store.js";
 import { PanoEditor } from "./pano-editor.js";
-import { PlanEditor } from "./plan-editor.js";
+import { PlanEditor, HomePlan } from "./plan-editor.js";
 import * as AI from "./ai.js";
-import { openCapture } from "./capture.js";
+import { openCapture, RING_PROFILES } from "./capture.js";
 
-const G = window.BLGeom, P = window.BLPins;
+const G = window.BLGeom, P = window.BLPins, SP = window.BLSpaces, H = window.BLHome;
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => [...(el || document).querySelectorAll(s)];
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -15,6 +16,8 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 const pano = new PanoEditor($("#pano"));
 const plan = new PlanEditor($("#plan"), { mode: "edit" });
 const planPins = new PlanEditor($("#plan-pins"), { mode: "pins" });
+// 집 전체 배치도: 공간이나 핀을 누르면 그 공간(핀이면 핀 단계)으로 간다
+const homePlan = new HomePlan($("#home-plan"), (id, pinId) => openPin(id, pinId));
 let view3d = null;
 
 // ───── 공통 ─────
@@ -38,17 +41,139 @@ function camHeight() { return Math.round(userHeightCm() * PHONE_HEIGHT_RATIO) / 
 function showPhoneHeight() { $("#phone-height").textContent = camHeight().toFixed(2); }
 try { const saved = localStorage.getItem("banglog-user-height"); if (saved) $("#user-height").value = saved; } catch (e) { /* 저장이 막힌 환경 */ }
 showPhoneHeight();
+state.userHeight = userHeightCm();
 $("#user-height").addEventListener("input", () => {
   showPhoneHeight();
+  state.userHeight = userHeightCm();
+  // 핀 사진 높이(가슴 높이)가 키를 따르므로 계산해 둔 핀은 버린다
+  state.pins = null;
+  state.homePins = null;
   try { localStorage.setItem("banglog-user-height", String(userHeightCm())); } catch (e) { /* 무시 */ }
 });
 
+// ───── 0. 공간 고르기·공간 줄 ─────
+// 기본은 원룸(방 1 + 화장실 1). 공간마다 따로 찍고, 집 전체 배치도는 문 연결로 그린다.
+const pickCounts = { room: 1, bathroom: 1 };
+function renderSpacePicker() {
+  $("#space-picker").innerHTML = SP.PICK_ORDER.filter((t) => t !== "other").map((t) => {
+    const T = SP.SPACE_TYPES[t], n = pickCounts[t] || 0;
+    const ctl = T.multi
+      ? `<button type="button" data-pick="${t}" data-d="-1" aria-label="${T.label} 빼기">−</button><output aria-live="polite">${n}</output><button type="button" data-pick="${t}" data-d="1" aria-label="${T.label} 더하기">+</button>`
+      : `<button type="button" data-pick="${t}" data-d="${n ? -1 : 1}" aria-pressed="${!!n}">${n ? "✓" : ""}</button>`;
+    return `<div class="space-pick${n ? " is-on" : ""}"><span class="space-pick__name">${T.label}</span><span class="space-pick__ctl">${ctl}</span></div>`;
+  }).join("");
+}
+$("#space-picker").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-pick]");
+  if (!b) return;
+  const t = b.dataset.pick, T = SP.SPACE_TYPES[t];
+  pickCounts[t] = Math.max(0, Math.min(T.multi ? 4 : 1, (pickCounts[t] || 0) + Number(b.dataset.d)));
+  renderSpacePicker();
+});
+renderSpacePicker();
+
+async function startHome(counts) {
+  setSpaces(SP.makeSpaces(counts));
+  await switchSpace(state.spaces[0].id);
+  goStep("capture");
+}
+$('[data-action="start-home"]').addEventListener("click", () => {
+  if (!Object.values(pickCounts).some((n) => n > 0)) { toast("공간을 하나 이상 골라 주세요."); return; }
+  startHome(pickCounts);
+});
+
+const STATUS_TEXT = { empty: "안 찍음", fitting: "맞추는 중", done: "끝" };
+function renderSpaceBar() {
+  const bar = $("#space-bar");
+  bar.hidden = !state.spaces.length;
+  if (!state.spaces.length) return;
+  bar.innerHTML = state.spaces.map((s) => {
+    const st = statusOf(s), on = s.id === state.currentSpace && state.step !== "home";
+    return `<button type="button" class="space-chip${on ? " is-active" : ""}" data-space="${esc(s.id)}" aria-current="${on}" title="${esc(s.name)} · ${STATUS_TEXT[st]}"><i class="st-${st}" aria-hidden="true"></i>${esc(s.name)}<span class="visually-hidden"> (${STATUS_TEXT[st]})</span></button>`;
+  }).join("") + `<button type="button" class="space-chip space-chip--home${state.step === "home" ? " is-active" : ""}" data-space-home aria-current="${state.step === "home"}">집 전체</button>` +
+    `<button type="button" class="space-chip space-chip--add" data-space-add aria-haspopup="true">+ 공간</button>`;
+}
+$("#space-bar").addEventListener("click", (e) => {
+  const add = e.target.closest("[data-space-add]");
+  if (add) {
+    const m = $("#space-add-menu"), r = add.getBoundingClientRect();
+    m.innerHTML = SP.PICK_ORDER.map((t) => `<button type="button" data-add-space="${t}">${SP.SPACE_TYPES[t].label}</button>`).join("");
+    m.style.left = Math.max(8, Math.min(window.innerWidth - 250, r.left)) + "px";
+    m.style.top = (r.bottom + 6) + "px";
+    m.hidden = !m.hidden;
+    e.stopPropagation();
+    return;
+  }
+  if (e.target.closest("[data-space-home]")) { goStep("home"); return; }
+  const b = e.target.closest("[data-space]");
+  if (b) openSpace(b.dataset.space);
+});
+
+/** 집 전체 화면에서 공간·핀을 눌렀을 때: 그 공간을 열고, 핀이면 핀 단계에서 그 핀을 고른다. */
+async function openPin(spaceId, pinId) {
+  await openSpace(spaceId);
+  if (pinId == null || !state.room || notReadyReason()) return;
+  goStep("pins");
+  select({ kind: "pin", index: pinId });
+}
+$("#space-add-menu").addEventListener("click", (e) => {
+  const t = e.target.dataset.addSpace;
+  if (!t) return;
+  $("#space-add-menu").hidden = true;
+  const s = addSpace(t);
+  openSpace(s.id);
+});
+document.addEventListener("click", (e) => { if (!e.target.closest("#space-add-menu")) $("#space-add-menu").hidden = true; });
+
+/** 공간을 연다: 사진이 있으면 방 맞추기, 없으면 촬영 화면. */
+async function openSpace(id) {
+  if (id !== state.currentSpace) await switchSpace(id);
+  if (state.pano && state.room) {
+    goStep("edit");
+    pano.resetView();
+    setAiAvailability(await AI.health());
+  } else goStep("capture");
+}
+
+/** 촬영 화면: 공간이 없으면 공간 고르기, 있으면 지금 공간 찍기. */
+function renderCaptureMode() {
+  const s = currentSpace(), setup = !s;
+  $("#home-setup").hidden = !setup;
+  $("#space-capture").hidden = setup;
+  $$("[data-space-only]").forEach((el) => { el.hidden = setup; });
+  if (s) {
+    $("#cap-space-title").textContent = `${s.name} 찍기`;
+    const rings = RING_PROFILES[SP.profileOf(s.type)], n = rings.reduce((a, r) => a + r.count, 0);
+    $("#cap-space-eyebrow").textContent = `가운데에서 제자리 ${rings.length === 3 ? "세" : "두"} 바퀴 · ${n}장`;
+    $('[data-action="capture"] .card__desc').textContent = rings.length === 3
+      ? "좁은 공간이라 바닥 쪽·정면·천장 쪽 세 바퀴를 돌아요. 불을 켜고 가운데에 서서 주황 점을 따라가면 저절로 찍고 이어 붙여요."
+      : "불을 켜고 이 공간 가운데에 서서, 주황 점을 따라 바닥 쪽 한 바퀴·천장 쪽 한 바퀴를 돌면 저절로 찍고 이어 붙여요. 휴대폰을 몸 가까이 두고 제자리에서 돌아 주세요.";
+    $('[data-action="remove-space"]').hidden = state.spaces.length <= 1;
+  }
+}
+$('[data-action="rename-space"]').addEventListener("click", () => {
+  const s = currentSpace();
+  if (!s) return;
+  const name = prompt("공간 이름", s.name);
+  if (name !== null) renameSpace(s.id, name);
+  renderCaptureMode();
+});
+$('[data-action="remove-space"]').addEventListener("click", async () => {
+  const s = currentSpace();
+  if (!s || !confirm(`'${s.name}' 공간과 그 사진·맞춘 방을 지울까요? (되돌릴 수 없어요)`)) return;
+  await removeSpace(s.id);
+  openSpace(state.currentSpace);
+});
+
 function goStep(step) {
-  if (step !== "capture" && !state.room) return;
+  if (step !== "capture" && step !== "home" && !state.room) return;
   state.step = step;
   $$(".panel").forEach((p) => { p.hidden = p.dataset.panel !== step; });
   $$(".step").forEach((b) => b.classList.toggle("is-active", b.dataset.step === step));
   window.scrollTo({ top: 0, behavior: "smooth" });
+  if (step === "capture") renderCaptureMode();
+  if (step === "home") renderHome();
+  renderSpaceBar();
   if (step === "edit") { pano.resize(); plan.render(); renderInspector(); updateSummary(); }
   if (step === "pins") { if (!state.pins) computePins(); else renderPins(); }
   if (step === "view") show3D();
@@ -75,6 +200,8 @@ $$(".step").forEach((b) => b.addEventListener("click", () => goStep(b.dataset.st
 
 // ───── 1. 촬영·불러오기 ─────
 async function startWithPano(blob, source, truth) {
+  // 공간을 고르기 전에 예시·사진을 넣으면 방 하나짜리 집으로 시작한다
+  if (!state.spaces.length) { setSpaces(SP.makeSpaces({ room: 1 })); await switchSpace(state.spaces[0].id); }
   try {
     await setPano(blob, source);
   } catch (e) { toast(e.message); return; }
@@ -104,9 +231,11 @@ $("#file-pano").addEventListener("change", (e) => {
 });
 
 $('[data-action="capture"]').addEventListener("click", () => {
+  const cur = currentSpace();
   openCapture({
     onDone: async (blob) => { await startWithPano(blob, "capture"); },
-    onToast: toast
+    onToast: toast,
+    profile: cur ? SP.profileOf(cur.type) : "normal"   // 화장실·현관·베란다는 세 바퀴(더 숙여서)
   });
 });
 
@@ -117,8 +246,20 @@ async function loadSamples() {
     if (!res.ok) throw new Error();
     const idx = await res.json();
     const items = Array.isArray(idx) ? idx : idx.samples || [];
-    list.innerHTML = items.map((s) => `<button type="button" class="sample-btn" data-sample="${esc(s.name || s.id)}"><img src="samples/${esc(s.image || (s.name || s.id) + ".jpg")}" alt="" loading="lazy"><span>${esc(s.title || s.name)}</span></button>`).join("") || '<span class="muted">예시가 없어요.</span>';
-    $$(".sample-btn", list).forEach((b) => b.addEventListener("click", async () => {
+    const homes = Array.isArray(idx.homes) ? idx.homes : [];
+    list.innerHTML = homes.map((h) => `<button type="button" class="sample-btn sample-btn--home" data-home="${esc(h.id)}"><img src="samples/${esc(h.image)}" alt="" loading="lazy"><span>${esc(h.title)}</span></button>`).join("") +
+      items.map((s) => `<button type="button" class="sample-btn" data-sample="${esc(s.name || s.id)}"><img src="samples/${esc(s.image || (s.name || s.id) + ".jpg")}" alt="" loading="lazy"><span>${esc(s.title || s.name)}</span></button>`).join("") || '<span class="muted">예시가 없어요.</span>';
+    $$(".sample-btn[data-home]", list).forEach((b) => b.addEventListener("click", async () => {
+      const h = homes.find((x) => x.id === b.dataset.home);
+      if (state.spaces.some((s) => s.room) && !confirm("지금 작업을 예시 집으로 바꿀까요? (지금 작업은 사라져요. 먼저 ☰ 메뉴에서 작업 파일로 저장할 수 있어요)")) return;
+      try {
+        const data = await fetch("samples/" + h.project).then((r) => r.json());
+        await importProject(data, new URL("samples/", location.href).href);
+        if (state.userHeight) { $("#user-height").value = state.userHeight; showPhoneHeight(); }
+        goStep("home");
+      } catch (e) { toast("예시 집을 불러오지 못했어요."); }
+    }));
+    $$(".sample-btn[data-sample]", list).forEach((b) => b.addEventListener("click", async () => {
       const name = b.dataset.sample, item = items.find((s) => (s.name || s.id) === name);
       try {
         const [img, truth] = await Promise.all([
@@ -135,20 +276,16 @@ async function loadSamples() {
 
 async function offerResume() {
   const saved = await loadSaved();
-  if (!saved || !saved.room || !saved.panoBlob) return;
+  if (!saved) return;
   const el = $("#resume");
   el.hidden = false;
-  el.innerHTML = `지난 작업이 있어요 (${new Date(saved.savedAt).toLocaleString("ko-KR")}). <button type="button" class="btn small" id="btn-resume">이어서 하기</button>`;
+  const names = saved.spaces.map((s) => s.name).join(", ");
+  el.innerHTML = `지난 작업이 있어요 (${esc(new Date(saved.savedAt).toLocaleString("ko-KR"))} · ${esc(names)}). <button type="button" class="btn small" id="btn-resume">이어서 하기</button>`;
   $("#btn-resume").addEventListener("click", async () => {
     try {
-      await setPano(saved.panoBlob, saved.panoSource || "upload");
-      state.room = saved.room;
-      state.sampleTruth = saved.sampleTruth || null;
-      clearHistory();
-      roomChanged({ resumed: true });
-      goStep("edit");
-      pano.resetView();
-      setAiAvailability(await AI.health());
+      await restoreSaved(saved);
+      if (state.userHeight) { $("#user-height").value = state.userHeight; showPhoneHeight(); }
+      await openSpace(state.currentSpace);
     } catch (e) { toast(e.message); }
   });
 }
@@ -177,6 +314,7 @@ async function runAi() {
   try {
     setStatus("AI가 방 모서리를 찾는 중이에요… (서버를 켜고 처음 한 번은 20초쯤, 그다음부터는 1~2초)");
     const r = await AI.estimateLayout(state.pano, state.room.camera.height);
+    const before = JSON.parse(JSON.stringify(state.room));   // 사용자가 골라 둔 '이어지는 곳'을 새 문·창에 옮기려고
     checkpoint();
     const room = state.room;
     room.corners = r.corners;
@@ -189,13 +327,15 @@ async function runAi() {
     if (aiHealth && aiHealth.furniture) {
       setStatus(text + " 이어서 가구·문·창을 찾는 중이에요… (10~30초)");
       try {
-        const f = await AI.estimateFurniture(state.pano, state.room);
+        const f = await AI.estimateFurniture(state.pano, state.room, (currentSpace() || {}).type);
         checkpoint();
         state.room.furniture = state.room.furniture.concat(f.furniture);
         state.room.openings = state.room.openings.concat(f.openings);
         roomChanged({ source: "ai" });
         pano.draw();
         text += ` 가구 ${f.furniture.length}개, 문·창 ${f.openings.length}개도 놓았어요.`;
+        const lost = H.carryLinks(before, state.room);
+        if (lost) text += ` 이어진 문 ${lost}개는 다시 골라 주세요(문을 누르면 '이어지는 곳'이 있어요).`;
       } catch (err) {
         text += ` 가구 찾기는 실패했어요(${err.message}).`;
       }
@@ -217,9 +357,24 @@ addCornerBtn.addEventListener("click", () => {
 
 // 가구·문·창 추가 메뉴
 const addMenu = $("#add-menu");
-addMenu.innerHTML = Object.entries(G.FURNITURE_TYPES).map(([k, t]) => `<button type="button" data-add="${k}">${t.label}</button>`).join("") +
-  '<hr><button type="button" data-add="door">문</button><button type="button" data-add="window">창</button>';
-$('[data-action="toggle-add-menu"]').addEventListener("click", () => { addMenu.hidden = !addMenu.hidden; });
+// 공간 종류에 흔한 물건을 위에 보여 준다(화장실에서 침대부터 찾지 않게). 나머지는 구분선 아래.
+const SPACE_ITEMS = {
+  bathroom: ["toilet", "basin", "shower", "bathtub", "washer"],
+  entrance: ["shoe_cabinet"],
+  kitchen: ["kitchen", "fridge", "washer"],
+  balcony: ["washer", "boiler"],
+  utility: ["washer", "boiler", "shelf"],
+  room: ["bed", "desk", "chair", "wardrobe", "shelf", "kitchen", "fridge", "aircon"],
+  living: ["sofa", "table", "tv", "shelf", "aircon"]
+};
+function renderAddMenu() {
+  const s = currentSpace(), top = SPACE_ITEMS[s && s.type] || SPACE_ITEMS.room;
+  const rest = Object.keys(G.FURNITURE_TYPES).filter((k) => !top.includes(k));
+  const btn = (k) => `<button type="button" data-add="${k}">${G.FURNITURE_TYPES[k].label}</button>`;
+  addMenu.innerHTML = top.map(btn).join("") + "<hr>" + rest.map(btn).join("") +
+    '<hr><button type="button" data-add="door">문</button><button type="button" data-add="window">창</button>';
+}
+$('[data-action="toggle-add-menu"]').addEventListener("click", () => { if (addMenu.hidden) renderAddMenu(); addMenu.hidden = !addMenu.hidden; });
 document.addEventListener("click", (e) => { if (!e.target.closest(".tool-menu")) addMenu.hidden = true; });
 
 function viewTheta() {
@@ -267,12 +422,20 @@ function deleteSelection() {
   checkpoint();
   if (sel.kind === "corner") {
     if (room.corners.length <= 3) { toast("모서리는 3개 이상 있어야 해요."); return; }
+    if (room.openings.some((o) => o.wall === sel.index && o.to)) toast("이어진 문이 지워졌어요 — 문을 다시 놓고 이어지는 곳을 골라 주세요.");
     room.corners.splice(sel.index, 1);
     room.openings = room.openings.filter((o) => o.wall !== sel.index).map((o) => Object.assign(o, { wall: o.wall > sel.index ? o.wall - 1 : o.wall }));
   } else if (sel.kind === "furniture") room.furniture.splice(sel.index, 1);
   else if (sel.kind === "opening") room.openings.splice(sel.index, 1);
   select(null);
   roomChanged({ source: "delete" });
+}
+
+/** 문·창 '이어지는 곳' 선택지: 다른 공간들, 바깥(현관문·바깥 창), 모름. 집 전체 배치도는 이 연결로 공간을 맞댄다. */
+function linkOptions(o) {
+  const cur = state.currentSpace;
+  const opts = [["", "모름"]].concat(state.spaces.filter((s) => s.id !== cur).map((s) => [s.id, s.name]), [["outside", o.type === "door" ? "바깥(현관문)" : "바깥"]]);
+  return opts.map(([v, n]) => `<option value="${esc(v)}"${(o.to || "") === v ? " selected" : ""}>${esc(n)}</option>`).join("");
 }
 
 // 속성 패널
@@ -291,7 +454,7 @@ function renderInspector() {
   if (sel.kind === "corner") {
     const c = room.corners[sel.index];
     if (!c) { el.innerHTML = ""; return; }
-    el.innerHTML = `<h3>모서리 ${sel.index + 1}</h3><p class="muted">촬영 위치에서 ${Math.hypot(c[0], c[1]).toFixed(2)} m · (${c[0].toFixed(2)}, ${c[1].toFixed(2)})</p>
+    el.innerHTML = `<h3>모서리 ${sel.index + 1}</h3><p class="muted">파노라마의 주황 점이나 도면의 점을 끌어 사진 속 모서리에 맞춰요.</p>
       <div class="actions"><button type="button" class="btn small" data-insp="delete">이 모서리 지우기</button></div>`;
   } else if (sel.kind === "furniture") {
     const f = room.furniture[sel.index];
@@ -312,6 +475,7 @@ function renderInspector() {
       <div class="row"><span>종류</span><select data-o="type"><option value="door"${o.type === "door" ? " selected" : ""}>문</option><option value="window"${o.type === "window" ? " selected" : ""}>창</option></select></div>
       <div class="row"><span>폭 (m)</span><input data-o="width" type="number" step="0.05" min="0.3" value="${o.width.toFixed(2)}"></div>
       <div class="row"><span>높이 (m)</span><input data-o="height" type="number" step="0.05" min="0.3" value="${(o.height || 0).toFixed(2)}"></div>
+      <div class="row"><span>이어지는 곳</span><select data-o="to">${linkOptions(o)}</select></div>
       ${o.type === "window" ? `<div class="row"><span>창 아래 (m)</span><input data-o="sill" type="number" step="0.05" min="0" value="${(o.sill || 0).toFixed(2)}"></div>` : `<div class="row"><span>경첩</span><select data-o="hinge"><option value="start"${o.hinge !== "end" ? " selected" : ""}>왼쪽 끝</option><option value="end"${o.hinge === "end" ? " selected" : ""}>오른쪽 끝</option></select></div>`}
       <div class="actions"><button type="button" class="btn small" data-insp="delete">지우기</button></div>
       <p class="tiny">도면에서 끌면 벽을 따라 옮겨지고, 다른 벽 가까이 끌면 그 벽으로 옮겨져요.</p>`;
@@ -332,6 +496,7 @@ $("#inspector").addEventListener("change", (e) => {
     const o = room.openings[sel.index], k = t.dataset.o;
     if (k === "type") { o.type = t.value; o.height = t.value === "door" ? 2.05 : 1.2; o.sill = t.value === "door" ? 0 : 0.9; }
     else if (k === "hinge") o.hinge = t.value;
+    else if (k === "to") { if (t.value) o.to = t.value; else delete o.to; }
     else { const v = parseFloat(t.value); if (v >= 0 && v < 6) o[k] = v; }
   }
   roomChanged({ source: "inspector" });
@@ -375,13 +540,14 @@ function updateSummary() {
   if (!room) return;
   const errs = room.corners.length >= 3 ? G.validateRoom(room) : ["모서리가 3개 이상 필요합니다."];
   $("#room-errors").textContent = errs.join(" ");
-  let txt = `넓이 ${G.area(room.corners).toFixed(1)}㎡ · 모서리 ${room.corners.length}개 · 둘레 ${G.perimeter(room.corners).toFixed(1)} m`;
+  // 치수·넓이는 보여 주지 않는다(사용자: "치수는 필요 없음"). 휴대폰 높이로 어림한 크기라 정확해 보이는 숫자가 오히려 헷갈린다.
+  let txt = "";
   if (state.sampleTruth) {
     const t = state.sampleTruth;
     const err = t.corners.map((c) => Math.min(...room.corners.map((d) => G.dist(c, d))));
     const mean = err.reduce((a, b) => a + b, 0) / err.length;
     const areaErr = Math.abs(G.area(room.corners) - G.area(t.corners)) / G.area(t.corners) * 100;
-    txt += ` · 정답과 비교: 모서리 평균 ${Math.round(mean * 100)} cm 차이, 넓이 ${areaErr.toFixed(1)}% 차이`;
+    txt = `예시 방 정답과 비교: 모서리 평균 ${Math.round(mean * 100)} cm 차이, 넓이 ${areaErr.toFixed(1)}% 차이`;
   }
   $("#room-summary").textContent = txt;
   updateStepButtons();
@@ -394,32 +560,59 @@ $('[data-action="go-pins"]').addEventListener("click", () => {
 });
 
 // ───── 3. 촬영 핀 ─────
-// 화각·핀 개수는 고르게 하지 않고 기본값(가로로 든 휴대폰 기본 카메라 66°, 방 전체 핀 최대 8곳)을 쓴다.
+// 집 전체 핀을 한꺼번에 계산하고(번호가 공간을 넘어 이어지고, 합계 25곳 안팎으로 맞춤) 지금 공간 것만 보여 준다.
+// 찍는 높이는 키로 어림한 가슴 높이(키 × 0.72). 화각·핀 개수는 고르게 하지 않는다(설정 줄이기).
+const SHOT_HEIGHT_RATIO = 0.72;
+function shotHeight() { return Math.round(userHeightCm() * SHOT_HEIGHT_RATIO) / 100; }
+
 function computePins() {
   const t0 = performance.now();
-  state.pins = P.computePins(state.room);
+  const cur = currentSpace();
+  state.homePins = SP.computeHomePins(state.spaces, { shotHeight: shotHeight() });
+  state.pins = (cur && state.homePins.bySpace[cur.id]) ||
+    P.computePins(state.room, { shotHeight: shotHeight(), profile: cur ? SP.profileOf(cur.type) : "normal", spaceType: cur && cur.type, spaceName: cur && cur.name });
   state.pins.ms = performance.now() - t0;
   renderPins();
+}
+
+const KIND_NAME = { coverage: "방 전체", door: "놓치기 쉬움", closet: "놓치기 쉬움", window: "놓치기 쉬움", ceiling: "놓치기 쉬움", fixture: "설비", drain: "놓치기 쉬움", vent: "놓치기 쉬움" };
+
+/** 핀 카드(핀 단계·집 전체 목록에서 같이 쓴다). 서는 곳·바라볼 것·들기·확인할 것·가까이 찍기. */
+function pinCardHtml(p, withSpace) {
+  const tilt = p.pitch < -0.35 ? " · 아래를 보며" : p.pitch > 0.35 ? " · 위를 보며" : " · 수평으로";
+  const hold = `${p.hold === "portrait" ? "세로" : "가로"}로 · ${p.zoom === 0.5 ? "0.5× 광각" : "1× 기본"} · 가슴 높이${tilt}`;
+  const zoomNote = p.zoom === 0.5 ? `<span class="tiny">0.5×가 없으면 1×로 찍고, 안 담기면 문턱에서 찍어요.</span>` : "";
+  const checks = (p.checks || []).map((c) => `<li>${esc(c)}</li>`).join("");
+  return `
+    <li class="pin-item${p.kind !== "coverage" ? " special" : ""}" data-pin="${p.id}"${withSpace ? ` data-space="${esc(p.space)}"` : ""}>
+      <span class="pin-item__num">${p.no || p.id}</span>
+      <div>
+        <h4>${withSpace && p.spaceName ? `<span class="pin-space">${esc(p.spaceName)}</span> ` : ""}${esc(p.label)}<span class="tag">${KIND_NAME[p.kind] || "놓치기 쉬움"}</span></h4>
+        <dl class="pin-guide">
+          <div><dt>서는 곳</dt><dd>${esc(p.stand || "")}</dd></div>
+          <div><dt>바라볼 것</dt><dd>${esc(p.target || p.label)}</dd></div>
+          <div><dt>들기</dt><dd>${hold}${zoomNote}</dd></div>
+          ${checks ? `<div><dt>확인할 것</dt><dd><ul class="checks">${checks}</ul></dd></div>` : ""}
+          ${p.closeup ? `<div><dt>가까이</dt><dd>${esc(p.closeup)}</dd></div>` : ""}
+        </dl>
+        <p class="muted pin-reason">${esc(p.reason || "")}</p>
+        <details class="pin-more"><summary>방향 자세히</summary>바라보는 방향 ${Math.round((((p.yaw * 180) / Math.PI) + 360) % 360)}° · 기울기 ${Math.round((p.pitch * 180) / Math.PI)}°</details>
+      </div>
+      <canvas hidden aria-label="${p.no || p.id}번 핀에서 찍힐 모습"></canvas>
+    </li>`;
 }
 
 function renderPins() {
   const res = state.pins;
   if (!res) return;
   const cov = res.coverage, pct = (x) => Math.round(x * 100) + "%";
-  $("#pin-count").textContent = `${res.pins.length}곳`;
+  const total = state.homePins ? state.homePins.list.length : res.pins.length;
+  $("#pin-count").textContent = `${res.pins.length}곳` + (state.spaces.length > 1 ? ` (집 전체 ${total}곳)` : "");
   $("#coverage").innerHTML = [
     ["벽", cov.wall], ["바닥", cov.floor], ["가구 앞면", cov.furniture]
   ].map(([n, v]) => `<div class="cov"><b>${pct(v)}</b><span>${n}이 담겨요</span><i style="--p:${pct(v)}"></i></div>`).join("") +
-    `<div class="cov"><b>${res.pins.filter((p) => p.kind === "coverage").length} + ${res.pins.filter((p) => p.kind !== "coverage").length}</b><span>방 전체 핀 + 놓치기 쉬운 곳</span></div>`;
-  const kindName = { coverage: "방 전체", door: "놓치기 쉬움", closet: "놓치기 쉬움", window: "놓치기 쉬움", ceiling: "놓치기 쉬움" };
-  $("#pin-list").innerHTML = res.pins.map((p) => `
-    <li class="pin-item${p.kind !== "coverage" ? " special" : ""}" data-pin="${p.id}">
-      <span class="pin-item__num">${p.id}</span>
-      <div><h4>${esc(p.label)}<span class="tag">${kindName[p.kind]}</span></h4>
-        <p>${esc(p.reason)}</p>
-        <p>바라보는 방향 ${Math.round((((p.yaw * 180) / Math.PI) + 360) % 360)}° · 기울기 ${Math.round((p.pitch * 180) / Math.PI)}°</p></div>
-      <canvas hidden aria-label="${p.id}번 핀에서 찍힐 모습"></canvas>
-    </li>`).join("");
+    `<div class="cov"><b>${res.pins.filter((p) => p.kind === "coverage").length} + ${res.pins.filter((p) => p.kind !== "coverage").length}</b><span>방 전체 핀 + 놓치기 쉬운 곳·설비</span></div>`;
+  $("#pin-list").innerHTML = res.pins.map((p) => pinCardHtml(p, false)).join("");
   planPins.render();
 }
 
@@ -454,16 +647,36 @@ async function showPinPreview(id) {
   } catch (e) { /* 3D 없이도 목록은 쓸 수 있다 */ }
 }
 
+// ───── 집 전체 ─────
+function renderHome() {
+  state.homePins = SP.computeHomePins(state.spaces, { shotHeight: shotHeight() });
+  const placement = H.placeSpaces(state.spaces);
+  homePlan.render(state.spaces, placement, state.homePins.list);
+  $("#home-count").textContent = state.homePins.list.length ? `핀 ${state.homePins.list.length}곳` : "";
+  const notYet = state.spaces.filter((s) => !H.fitted(s)).map((s) => s.name);
+  const notes = [];
+  if (notYet.length) notes.push(`아직 찍거나 맞추지 않은 공간: ${notYet.join(", ")} — 찍고 맞추면 배치도와 핀에 나와요.`);
+  if (placement.unlinked.length) notes.push("점선 공간은 어디에 붙는지 몰라요. 그 공간의 방 맞추기에서 문을 누르고 '이어지는 곳'을 골라 주세요.");
+  $("#home-note").textContent = notes.join(" ");
+  $("#home-pin-list").innerHTML = state.homePins.list.map((p) => pinCardHtml(p, true)).join("") ||
+    '<li class="muted">맞춘 공간이 생기면 찍는 순서가 여기에 나와요.</li>';
+}
+$("#home-pin-list").addEventListener("click", (e) => {
+  if (e.target.closest("details")) return;
+  const li = e.target.closest(".pin-item[data-space]");
+  if (li) openPin(li.dataset.space, Number(li.dataset.pin));
+});
+
 // ───── 4. 3D ─────
 async function show3D() {
   const v = await ensure3D();
-  if (!state.pins) state.pins = P.computePins(state.room);
+  if (!state.pins) computePins();
   v.setPano(state.pano);
   v.setRoom(state.room, state.pins);
   v.setOptions({ photo: true, furniture: true, pins: true, ceiling: false });
   v.resetView(true);
   $("#view-pinbar").innerHTML = `<button type="button" data-view="overview" class="is-active">전체 보기</button>` +
-    state.pins.pins.map((p) => `<button type="button" data-view="${p.id}">${p.id}. ${esc(p.label)}</button>`).join("");
+    state.pins.pins.map((p) => `<button type="button" data-view="${p.id}">${p.no || p.id}. ${esc(p.label)}</button>`).join("");
   $("#view-caption").textContent = "끌어서 돌려 보고, 핀 버튼을 누르면 그 자리에서 찍힐 모습을 볼 수 있어요.";
 }
 
@@ -474,7 +687,7 @@ $("#view-pinbar").addEventListener("click", (e) => {
   if (b.dataset.view === "overview") { view3d.resetView(); $("#view-caption").textContent = "전체 보기"; return; }
   const p = state.pins.pins.find((x) => x.id === Number(b.dataset.view));
   view3d.viewFromPin(p);
-  $("#view-caption").textContent = `${p.id}. ${p.label} — ${p.reason}`;
+  $("#view-caption").textContent = `${p.no || p.id}. ${p.label} — ${p.stand || ""}${p.target ? " · " + p.target : ""}`;
 });
 $('[data-action="view-reset"]').addEventListener("click", () => {
   if (!view3d) return;
@@ -504,8 +717,8 @@ $("#file-project").addEventListener("change", async (e) => {
   if (!f) return;
   try {
     await importProject(JSON.parse(await f.text()));
-    goStep("edit");
-    pano.resetView();
+    if (state.userHeight) { $("#user-height").value = state.userHeight; showPhoneHeight(); }
+    await openSpace(state.currentSpace);
     toast("작업 파일을 불러왔어요.");
   } catch (err) { toast(err.message); }
   menu.hidden = true;
@@ -520,6 +733,13 @@ on("room", (d) => {
     updateSummary();
   }
   updateStepButtons();
+  renderSpaceBar();
+});
+on("spaces", () => { renderSpaceBar(); if (state.step === "capture") renderCaptureMode(); });
+on("space", () => {
+  renderSpaceBar();
+  updateStepButtons();
+  if (state.step === "capture") renderCaptureMode();
 });
 on("select", (sel) => {
   pano.draw();
@@ -535,11 +755,12 @@ on("select", (sel) => {
     }
   }
 });
-on("pano", () => { $$(".step").forEach((b) => { if (b.dataset.step === "edit") b.disabled = false; }); });
+on("pano", () => { $$(".step").forEach((b) => { if (b.dataset.step === "edit") b.disabled = false; }); renderSpaceBar(); });
 window.addEventListener("beforeunload", () => { saveNow(); });
 
 loadSamples();
 offerResume();
+renderCaptureMode();
 
 // 개발·테스트용: 콘솔에서 상태를 볼 수 있게 한다(예: BLApp.state.room)
-window.BLApp = { state, roomChanged, goStep, pano, plan };
+window.BLApp = { state, roomChanged, goStep, pano, plan, openSpace, startHome };

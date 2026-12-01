@@ -50,14 +50,36 @@ FURNITURE_TYPES = {
     "chair": ("의자", 0.5, 0.5, 0.9),
     "wardrobe": ("옷장", 1.0, 0.6, 2.0),
     "shelf": ("선반·수납장", 0.8, 0.35, 1.8),
-    "kitchen": ("주방(싱크대)", 1.6, 0.6, 0.9),
+    "kitchen": ("주방(싱크대·화구)", 1.6, 0.6, 0.9),
     "fridge": ("냉장고", 0.6, 0.65, 1.6),
     "washer": ("세탁기", 0.6, 0.6, 0.85),
     "table": ("테이블", 0.8, 0.8, 0.72),
     "sofa": ("소파", 1.8, 0.8, 0.8),
     "tv": ("TV·모니터", 1.0, 0.25, 0.6),
+    # 2026-12-01 화장실·현관 설비
+    "toilet": ("변기", 0.4, 0.65, 0.75),
+    "basin": ("세면대", 0.55, 0.45, 0.2),
+    "shower": ("샤워부스", 0.9, 0.9, 2.0),
+    "bathtub": ("욕조", 1.5, 0.7, 0.55),
+    "shoe_cabinet": ("신발장", 0.9, 0.35, 1.2),
+    "boiler": ("보일러", 0.45, 0.3, 0.7),
+    "aircon": ("에어컨", 0.9, 0.25, 0.3),
     "other": ("기타", 0.6, 0.6, 0.8),
 }
+# 벽걸이 물건의 아랫면 높이(m, DESIGN §4의 z 기본값). 없으면 바닥(0).
+FURNITURE_Z = {"basin": 0.7, "boiler": 1.2, "aircon": 1.9}
+# 유리 칸막이라 뒤를 가리지 않는 물건. 그림에는 바닥 받침(TRAY_H)만 단단하게 그리고 유리는 옅은 색만 입힌다.
+SEE_THROUGH = {"shower"}
+TRAY_H = 0.06
+
+
+def furniture_z(f):
+    return float(f.get("z", FURNITURE_Z.get(f["type"], 0.0)))
+
+
+def solid_height(f):
+    """광선이 막히는 높이(유리 샤워부스는 받침만)."""
+    return min(f["h"], TRAY_H) if f["type"] in SEE_THROUGH else f["h"]
 
 PANO_W, PANO_H = 2048, 1024
 CHUNK_RAYS = 1 << 20  # 한 번에 추적할 광선 수(메모리 한도)
@@ -79,11 +101,15 @@ CEILING_BOUNCE = 1.10  # 바닥·벽에서 튄 빛(천장이 회색으로 가라
 
 
 # ═════════════════════════ 방 정의 ═════════════════════════
-def _furniture(fid, ftype, x, y, rot, w=None, d=None, h=None):
+def _furniture(fid, ftype, x, y, rot, w=None, d=None, h=None, z=None):
     label, dw, dd, dh = FURNITURE_TYPES[ftype]
-    return {"id": fid, "type": ftype, "label": label, "x": x, "y": y,
-            "w": dw if w is None else w, "d": dd if d is None else d, "h": dh if h is None else h,
-            "rot": rot}
+    f = {"id": fid, "type": ftype, "label": label, "x": x, "y": y,
+         "w": dw if w is None else w, "d": dd if d is None else d, "h": dh if h is None else h,
+         "rot": rot}
+    zz = FURNITURE_Z.get(ftype, 0.0) if z is None else z
+    if zz:
+        f["z"] = zz
+    return f
 
 
 def _room(corners, camera_h, ceiling, openings, furniture):
@@ -204,6 +230,83 @@ ROOMS = {
             _furniture("f6", "chair", -0.35, 1.3, -1.2),
         ],
     ),
+    # 6~8) 좁은 공간(2026-12-01): 공간마다 따로 찍는 흐름과 좁은 공간 촬영 줄(tests/eval_capture.py) 시험용.
+    #      휴대폰 높이 1.51 m(키 180 cm × 0.84). 벽이 가까워 벽과 바닥이 만나는 선이 −60°보다 아래에 있다.
+    "bath_a": _room(  # 화장실 1.4 × 2.0 m: 변기·벽걸이 세면대·유리 샤워부스
+        corners=[[-0.7, 1.2], [0.7, 1.2], [0.7, -0.8], [-0.7, -0.8]],
+        camera_h=1.51, ceiling=2.3,
+        openings=[
+            {"id": "o1", "type": "door", "wall": 2, "offset": 0.3, "width": 0.7, "height": 2.0, "sill": 0,
+             "hinge": "start"},
+            {"id": "o2", "type": "window", "wall": 1, "offset": 0.2, "width": 0.4, "height": 0.5, "sill": 1.5},
+        ],
+        furniture=[
+            _furniture("f1", "toilet", 0.4, 0.875, R0),
+            _furniture("f2", "shower", -0.3, 0.8, R0, w=0.8, d=0.8),
+            _furniture("f3", "basin", 0.475, -0.05, R90),
+        ],
+    ),
+    "balcony_a": _room(  # 베란다 1.2 × 3.2 m: 바깥 큰 창, 방으로 가는 유리문, 세탁기·벽걸이 보일러
+        corners=[[-0.6, 1.9], [0.6, 1.9], [0.6, -1.3], [-0.6, -1.3]],
+        camera_h=1.51, ceiling=2.3,
+        openings=[
+            {"id": "o1", "type": "window", "wall": 1, "offset": 0.3, "width": 2.6, "height": 1.2, "sill": 0.9},
+            {"id": "o2", "type": "door", "wall": 3, "offset": 1.1, "width": 1.0, "height": 2.05, "sill": 0,
+             "hinge": "start"},
+        ],
+        furniture=[
+            _furniture("f1", "washer", -0.25, 1.6, R0),
+            _furniture("f2", "boiler", 0.3, 1.75, R0),
+        ],
+    ),
+    "entrance_a": _room(  # 현관 1.2 × 1.3 m: 현관문, 방으로 가는 문, 신발장
+        corners=[[-0.6, 0.75], [0.6, 0.75], [0.6, -0.55], [-0.6, -0.55]],
+        camera_h=1.51, ceiling=2.3,
+        openings=[
+            {"id": "o1", "type": "door", "wall": 2, "offset": 0.15, "width": 0.9, "height": 2.05, "sill": 0,
+             "hinge": "start"},
+            {"id": "o2", "type": "door", "wall": 0, "offset": 0.2, "width": 0.8, "height": 2.05, "sill": 0,
+             "hinge": "end"},
+        ],
+        furniture=[
+            _furniture("f1", "shoe_cabinet", -0.425, 0.1, RM90),
+        ],
+    ),
+    # 9) 합성 집(home_a)의 방: 위쪽 큰 창 너머 베란다, 왼쪽 문 너머 화장실, 아래 현관문(원룸이라 현관이 방과 붙어 있음)
+    "home_room": _room(
+        corners=[[-1.5, 2.2], [1.5, 2.2], [1.5, -2.0], [-1.5, -2.0]],
+        camera_h=1.51, ceiling=2.35,
+        openings=[
+            {"id": "o1", "type": "window", "wall": 0, "offset": 0.6, "width": 1.8, "height": 1.8, "sill": 0.4},
+            {"id": "o2", "type": "door", "wall": 2, "offset": 0.2, "width": 0.9, "height": 2.05, "sill": 0,
+             "hinge": "start"},
+            {"id": "o3", "type": "door", "wall": 3, "offset": 1.05, "width": 0.75, "height": 2.0, "sill": 0,
+             "hinge": "end"},
+        ],
+        furniture=[
+            _furniture("f1", "bed", 0.95, 0.9, R90),
+            _furniture("f2", "desk", -1.2, 1.65, RM90, w=1.0),
+            _furniture("f3", "wardrobe", -1.2, 0.55, RM90),
+            _furniture("f4", "kitchen", -0.3, -1.7, R180, w=1.0),
+            _furniture("f5", "fridge", -1.15, -1.675, R180),
+            _furniture("f6", "aircon", 1.375, 0.9, R90),
+            _furniture("f7", "chair", -0.7, 1.6, 0.3),
+        ],
+    ),
+}
+
+# 여러 공간짜리 합성 집: 작업 파일 v2(web/samples/<이름>.json)로 저장한다. 공간마다 ROOMS의 방을 쓰고 문·창에 to(이어지는 공간)를 붙인다.
+# (공간 id, 종류, 이름, ROOMS 이름, {opening id: to})
+HOMES = {
+    "home_a": {
+        "title": "합성 집 — 원룸(방·화장실·베란다)",
+        "description": "방 위쪽 큰 창 너머 베란다, 왼쪽 문 너머 화장실, 아래 현관문. 공간마다 정답 방이 들어 있어 바로 배치도를 볼 수 있어요.",
+        "spaces": [
+            ("s1", "room", "방", "home_room", {"o1": "s3", "o2": "outside", "o3": "s2"}),
+            ("s2", "bathroom", "화장실", "bath_a", {"o1": "s1"}),
+            ("s3", "balcony", "베란다", "balcony_a", {"o2": "s1"}),
+        ],
+    },
 }
 
 # 벽 장식(방 JSON에는 없는 순수 꾸밈 — 라벨은 그대로 벽). 이어 붙이기에서 맞출 특징점이 되고 실제 방처럼 보이게 한다.
@@ -249,6 +352,28 @@ DECOR = {
         ("switch", 4, 1.25, 1.20, 0.08, 0.12, 0),
         ("outlet", 2, 0.90, 0.30, 0.08, 0.08, 0),
     ],
+    "bath_a": [
+        ("picture", 1, 1.25, 1.40, 0.45, 0.55, 2),   # 세면대 위 거울 자리
+        ("switch", 2, 1.15, 1.20, 0.08, 0.12, 0),
+        ("outlet", 3, 0.30, 1.10, 0.08, 0.08, 0),
+    ],
+    "balcony_a": [
+        ("outlet", 0, 0.15, 0.30, 0.08, 0.08, 0),
+        ("switch", 3, 2.30, 1.20, 0.08, 0.12, 0),
+        ("picture", 2, 0.60, 1.50, 0.40, 0.30, 1),
+    ],
+    "entrance_a": [
+        ("switch", 0, 1.10, 1.20, 0.08, 0.12, 0),
+        ("picture", 1, 0.65, 1.50, 0.40, 0.50, 0),
+        ("outlet", 2, 1.12, 0.30, 0.08, 0.08, 0),
+    ],
+    "home_room": [
+        ("picture", 1, 1.60, 1.55, 0.80, 0.50, 0),
+        ("picture", 3, 3.90, 1.50, 0.40, 0.50, 2),
+        ("switch", 2, 1.25, 1.20, 0.08, 0.12, 0),
+        ("outlet", 1, 3.10, 0.30, 0.08, 0.08, 0),
+        ("outlet", 0, 0.30, 0.30, 0.08, 0.08, 0),
+    ],
 }
 
 SAMPLE_TITLES = {
@@ -262,6 +387,14 @@ SAMPLE_TITLES = {
                "옷장·책장·침대·책상이 양쪽 벽을 거의 다 가려 바닥 선이 잘 안 보이는 방. 카메라는 침대 사이 통로(1.5 m)."),
     "dorm_e": ("기숙사 E — 화장실이 튀어나온 1인실",
                "현관 옆 화장실 때문에 꺾인 방(모서리 6개). 천장 2.3 m, 카메라 1.5 m."),
+    "bath_a": ("화장실 — 1.4×2.0 m",
+               "변기·벽걸이 세면대·유리 샤워부스. 좁아서 벽과 바닥이 만나는 선이 아주 아래에 있어요. '화장실' 공간에 넣어 보세요."),
+    "balcony_a": ("베란다 — 1.2×3.2 m",
+                  "바깥 큰 창, 방으로 가는 유리문, 세탁기·벽걸이 보일러. '베란다' 공간에 넣어 보세요."),
+    "entrance_a": ("현관 — 1.2×1.3 m",
+                   "현관문과 방으로 가는 문, 신발장. '현관' 공간에 넣어 보세요."),
+    "home_room": ("원룸 F — 합성 집의 방 3.0×4.2 m",
+                  "큰 창(베란다 쪽)·화장실 문·현관문, 침대·책상·옷장·싱크대·냉장고·벽걸이 에어컨."),
 }
 
 # 이어 붙이기 테스트용 촬영(DESIGN §6): 12장, yaw 30° 간격, pitch −10°, 세로 사진
@@ -411,11 +544,11 @@ def validate_room(room):
         shrunk = ctr + (fp - ctr) * (1 - 0.005 / max(f["w"], f["d"]))
         if not np.all(point_in_polygon(shrunk[:, 0], shrunk[:, 1], c)):
             raise ValueError(f"{f['id']}: 가구가 방 밖으로 나감")
-        if f["h"] > ceil:
+        if furniture_z(f) + f["h"] > ceil + 1e-9:
             raise ValueError(f"{f['id']}: 가구가 천장보다 높음")
         ex, ey = furniture_axes(f)
         rel = -np.array([f["x"], f["y"]])
-        if abs(rel @ ex) < f["w"] / 2 and abs(rel @ ey) < f["d"] / 2:
+        if abs(rel @ ex) < f["w"] / 2 and abs(rel @ ey) < f["d"] / 2 and furniture_z(f) < h_cam:
             raise ValueError(f"{f['id']}: 카메라가 가구 위/안에 있음")
 
 
@@ -446,10 +579,14 @@ class Scene:
         self.openings = list(room.get("openings", []))
         self.furniture = list(room.get("furniture", []))
         self.boxes = []
+        self.glass = []   # 유리 칸막이(샤워부스): 광선을 막지 않고 색만 옅게 입힌다
         for f in self.furniture:
             ex, ey = furniture_axes(f)
-            self.boxes.append({"f": f, "cx": float(f["x"]), "cy": float(f["y"]), "ex": ex, "ey": ey,
-                               "hw": f["w"] / 2, "hd": f["d"] / 2, "h": float(f["h"])})
+            b = {"f": f, "cx": float(f["x"]), "cy": float(f["y"]), "ex": ex, "ey": ey,
+                 "hw": f["w"] / 2, "hd": f["d"] / 2, "h": float(solid_height(f)), "z0": furniture_z(f)}
+            self.boxes.append(b)
+            if f["type"] in SEE_THROUGH:
+                self.glass.append(dict(b, h=float(f["h"])))
         # 조명: 창마다 창 앞 0.35 m의 점광원 + 천장 등
         self.lights = []
         for op in self.openings:
@@ -539,29 +676,34 @@ def cast(scene, d):
         struct[m] = KIND_DOOR if op["type"] == "door" else KIND_WINDOW
         opening[m] = k
 
-    # 4) 가구 상자(슬래브 방식, 가까운 것만 남김 = z-버퍼)
+    # 4) 가구 상자(슬래브 방식, 가까운 것만 남김 = z-버퍼). 상자는 z0(벽걸이 아랫면)부터 z0+h까지.
     kind = struct.copy()
     t_best = t_s.copy()
     furn = np.full(N, -1, np.int32)
     face = np.full(N, -1, np.int8)
+
+    def slab(b):
+        ex, ey = b["ex"], b["ey"]
+        ox = -b["cx"] * ex[0] - b["cy"] * ex[1]
+        oy = -b["cx"] * ey[0] - b["cy"] * ey[1]
+        dlx = dx * ex[0] + dy * ex[1]
+        dly = dx * ey[0] + dy * ey[1]
+        t1 = (-b["hw"] - ox) / dlx
+        t2 = (b["hw"] - ox) / dlx
+        txn, txf = np.minimum(t1, t2), np.maximum(t1, t2)
+        t1 = (-b["hd"] - oy) / dly
+        t2 = (b["hd"] - oy) / dly
+        tyn, tyf = np.minimum(t1, t2), np.maximum(t1, t2)
+        t1 = (b["z0"] - h) / dz
+        t2 = (b["z0"] + b["h"] - h) / dz
+        tzn, tzf = np.minimum(t1, t2), np.maximum(t1, t2)
+        tn = np.maximum(np.maximum(txn, tyn), tzn)
+        tf = np.minimum(np.minimum(txf, tyf), tzf)
+        return tn, tf, txn, tyn
+
     with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
         for j, b in enumerate(scene.boxes):
-            ex, ey = b["ex"], b["ey"]
-            ox = -b["cx"] * ex[0] - b["cy"] * ex[1]
-            oy = -b["cx"] * ey[0] - b["cy"] * ey[1]
-            dlx = dx * ex[0] + dy * ex[1]
-            dly = dx * ey[0] + dy * ey[1]
-            t1 = (-b["hw"] - ox) / dlx
-            t2 = (b["hw"] - ox) / dlx
-            txn, txf = np.minimum(t1, t2), np.maximum(t1, t2)
-            t1 = (-b["hd"] - oy) / dly
-            t2 = (b["hd"] - oy) / dly
-            tyn, tyf = np.minimum(t1, t2), np.maximum(t1, t2)
-            t1 = (0.0 - h) / dz
-            t2 = (b["h"] - h) / dz
-            tzn, tzf = np.minimum(t1, t2), np.maximum(t1, t2)
-            tn = np.maximum(np.maximum(txn, tyn), tzn)
-            tf = np.minimum(np.minimum(txf, tyf), tzf)
+            tn, tf, txn, tyn = slab(b)
             hit = (tn <= tf) & (tn > 1e-9) & (tn < t_best)
             if not hit.any():
                 continue
@@ -570,6 +712,10 @@ def cast(scene, d):
             furn[hit] = j
             face[hit] = ax_id[hit]
             t_best[hit] = tn[hit]
+        glass = np.zeros(N, bool)
+        for b in scene.glass:
+            tn, tf, _, _ = slab(b)
+            glass |= (tn <= tf) & (tn > 1e-9) & (tn < t_best)
 
     vis_wall = np.where(kind == KIND_FURNITURE, -1, struct_wall).astype(np.int32)
     vis_open = np.where(kind == KIND_FURNITURE, -1, opening).astype(np.int32)
@@ -577,7 +723,7 @@ def cast(scene, d):
     P[:, 2] += h
     return {"kind": kind, "struct": struct, "struct_wall": struct_wall, "wall": vis_wall,
             "opening": vis_open, "furniture": furn, "face": face, "t": t_best, "P": P, "a": a,
-            "t_struct": t_s}
+            "t_struct": t_s, "glass": glass}
 
 
 # ═════════════════════════ 색칠 ═════════════════════════
@@ -817,6 +963,37 @@ def _furniture_albedo(b, lx, ly, z, axis, foot):
         col = _mix(col, panel, [0.82, 0.82, 0.84])
         disp = panel * _step(0.08 - np.abs(lx - 0.12), foot) * _step(0.03 - np.abs(z - (h - 0.06)), foot)
         col = _mix(col, disp, [0.12, 0.14, 0.16])
+    elif t in ("toilet", "basin", "bathtub", "shower"):
+        col = base([0.95, 0.95, 0.94])  # 흰 도기
+        if t == "toilet":
+            tank = _step(ly - (hd - 0.18), foot) * (top | (z > h - 0.30))
+            col = _mix(col, tank, [0.90, 0.90, 0.90])
+            seat = top * _line_cov(np.abs(np.hypot(lx / 0.17, (ly + 0.08) / 0.22) - 1.0) * 0.18, 0.012, foot)
+            col *= (1 - 0.45 * seat)[:, None]
+        elif t == "basin":
+            bowl = top * _step(1.0 - np.hypot(lx / (hw - 0.07), ly / (hd - 0.08)), foot * 4)
+            col = _mix(col, bowl, [0.80, 0.82, 0.84])
+            tap = top * _step(0.03 - np.hypot(lx, ly - (hd - 0.06)), foot)
+            col = _mix(col, tap, [0.55, 0.56, 0.58])
+        elif t == "bathtub":
+            inner = top * _step(hw - 0.08 - np.abs(lx), foot) * _step(hd - 0.08 - np.abs(ly), foot)
+            col = _mix(col, inner, [0.84, 0.87, 0.89])
+    elif t == "shoe_cabinet":
+        col = base([0.80, 0.72, 0.60])
+        split = front * _line_cov(np.abs(lx), 0.008, foot)
+        col *= (1 - 0.5 * split)[:, None]
+        plinth = (~top) * _step(0.06 - z, foot)
+        col = _mix(col, plinth, [0.55, 0.50, 0.44])
+    elif t == "boiler":
+        col = base([0.91, 0.91, 0.90])
+        disp = front * _step(0.07 - np.abs(lx), foot) * _step(0.04 - np.abs(z - h * 0.62), foot)
+        col = _mix(col, disp, [0.15, 0.20, 0.22])
+        pipes = (~top) * _step(0.04 - z, foot)
+        col = _mix(col, pipes, [0.55, 0.55, 0.56])
+    elif t == "aircon":
+        col = base([0.96, 0.96, 0.95])
+        vent = front * _step(0.06 - z, foot) * _step(hw - 0.05 - np.abs(lx), foot)
+        col = _mix(col, vent, [0.30, 0.31, 0.33])
     else:
         other = {"table": [0.66, 0.50, 0.35], "sofa": [0.42, 0.47, 0.55], "tv": [0.08, 0.08, 0.09]}
         col = base(other.get(t, [0.60, 0.60, 0.60]))
@@ -951,7 +1128,8 @@ def shade(scene, hit, d, pix_ang):
         for b in scene.boxes:
             # 상자에서 0.6 m 넘게 떨어진 점은 그늘이 0.3% 미만이라 건너뜀
             reach = math.hypot(b["hw"], b["hd"]) + 0.6
-            near = np.nonzero((np.abs(sx - b["cx"]) < reach) & (np.abs(sy - b["cy"]) < reach) & (sz < b["h"] + 0.6))[0]
+            near = np.nonzero((np.abs(sx - b["cx"]) < reach) & (np.abs(sy - b["cy"]) < reach)
+                              & (sz < b["z0"] + b["h"] + 0.6) & (sz > b["z0"] - 0.6))[0]
             if not near.size:
                 continue
             rx = sx[near] - b["cx"]
@@ -960,7 +1138,7 @@ def shade(scene, hit, d, pix_ang):
             ly = rx * b["ey"][0] + ry * b["ey"][1]
             qx = np.maximum(np.abs(lx) - b["hw"], 0)
             qy = np.maximum(np.abs(ly) - b["hd"], 0)
-            qz = np.maximum(sz[near] - b["h"], 0)
+            qz = np.maximum(np.maximum(sz[near] - (b["z0"] + b["h"]), b["z0"] - sz[near]), 0)
             dist = np.sqrt(qx * qx + qy * qy + qz * qz)
             ao[sidx[near]] *= 1 - 0.38 * np.exp(-dist / 0.10)
 
@@ -976,7 +1154,7 @@ def shade(scene, hit, d, pix_ang):
             ry = P[sel, 1] - b["cy"]
             lx = rx * b["ex"][0] + ry * b["ex"][1]
             ly = rx * b["ey"][0] + ry * b["ey"][1]
-            z = P[sel, 2]
+            z = P[sel, 2] - b["z0"]  # 상자 안 높이(벽걸이는 아랫면부터)
             axis = hit["face"][sel]
             nx = np.where(axis == 0, np.sign(lx) * b["ex"][0], np.where(axis == 1, np.sign(ly) * b["ey"][0], 0.0))
             ny = np.where(axis == 0, np.sign(lx) * b["ex"][1], np.where(axis == 1, np.sign(ly) * b["ey"][1], 0.0))
@@ -995,6 +1173,10 @@ def shade(scene, hit, d, pix_ang):
         light += inten * ndl / (1 + (dist / fall) ** 2)
     col = alb * (light * ao)[:, None]
     col = col * (1 - emis_w)[:, None] + emis_c * emis_w[:, None]
+    # 유리 칸막이 너머: 옅은 청록 빛과 반사로 유리가 있는 것이 보이게(라벨은 그대로 뒤의 벽·바닥)
+    g = hit.get("glass")
+    if g is not None and g.any():
+        col[g] = col[g] * np.array([0.84, 0.92, 0.95]) + 0.05
     return col
 
 
@@ -1106,6 +1288,21 @@ def shot_plan(count=SHOT_COUNT, seed=None):
     return plan
 
 
+def make_home(name):
+    """HOMES[name] → 작업 파일 v2(dict). 공간 방은 ROOMS 그대로 + 문·창 to."""
+    home = HOMES[name]
+    spaces = []
+    for sid, stype, sname, room_name, links in home["spaces"]:
+        room = json.loads(json.dumps(ROOMS[room_name]))
+        for op in room["openings"]:
+            if op["id"] in links:
+                op["to"] = links[op["id"]]
+        spaces.append({"id": sid, "type": stype, "name": sname, "room": room,
+                       "panoSource": "sample", "pano": f"{room_name}.jpg"})
+    return {"app": "banglog-scan", "version": 2, "userHeight": 180, "spaces": spaces,
+            "currentSpace": spaces[0]["id"]}
+
+
 def generate(verbose=True):
     t_all = time.perf_counter()
     SAMPLES_DIR.mkdir(parents=True, exist_ok=True)
@@ -1123,6 +1320,15 @@ def generate(verbose=True):
                                  "width": PANO_W, "height": PANO_H})
         if verbose:
             print(f"[pano] {name}: {PANO_W}x{PANO_H} ss=2 렌더 {dt:.2f}s → web/samples/{name}.jpg")
+
+    # 여러 공간짜리 합성 집 = 작업 파일 v2. 사진은 위에서 그린 공간별 jpg를 파일 이름으로 가리킨다(앱이 samples/ 기준으로 받음).
+    index["homes"] = []
+    for name, home in HOMES.items():
+        _write_json(make_home(name), SAMPLES_DIR / f"{name}.json")
+        index["homes"].append({"id": name, "title": home["title"], "description": home["description"],
+                               "image": f"{home['spaces'][0][3]}.jpg", "project": f"{name}.json"})
+        if verbose:
+            print(f"[home] {name}: 공간 {len(home['spaces'])}개 → web/samples/{name}.json")
     _write_json(index, SAMPLES_DIR / "index.json")
 
     # 이어 붙이기용 사진

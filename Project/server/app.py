@@ -193,9 +193,11 @@ def create_app():
         if not config.api_key:
             raise ApiError(503, furniture.MSG_NO_KEY)
         t0 = time.perf_counter()
-        result = furniture.detect_furniture(img, config)
-        log.info("furniture ok items=%d openings=%d model=%s total_ms=%d", len(result["items"]),
-                 len(result["openings"]), result["model"], (time.perf_counter() - t0) * 1000)
+        # 공간 종류(화장실·현관…) 힌트. 모르는 값은 furniture가 무시한다.
+        space = (request.form.get("space") or request.args.get("space") or "").strip()[:20] or None
+        result = furniture.detect_furniture(img, config, space=space)
+        log.info("furniture ok space=%s items=%d openings=%d model=%s total_ms=%d", space if space in furniture.SPACE_HINTS else "-",
+                 len(result["items"]), len(result["openings"]), result["model"], (time.perf_counter() - t0) * 1000)
         return jsonify(result)
 
     return app

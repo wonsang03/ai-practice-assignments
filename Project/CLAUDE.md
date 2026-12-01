@@ -6,12 +6,13 @@
 
 - `docs/DESIGN.md` — **모든 모듈이 따르는 약속**(파노라마·세계 좌표, 방 데이터 `banglog-room` v1, 핀 형식, 촬영 카메라 규칙, AI API). 좌표나 형식을 바꾸면 web·server·tools·tests를 함께 고친다.
 - `web/` — 정적 웹앱(빌드 없음, GitHub Pages). `index.html` + `css/app.css` + `js/`
-  - `geometry.js`, `pins.js`, `stitch.js` — 화면과 무관한 계산(UMD: 브라우저 전역 + Node `require`). 테스트 대상.
+  - `geometry.js`, `pin-guide.js`, `pins.js`, `spaces.js`, `home-layout.js`, `stitch.js` — 화면과 무관한 계산(UMD: 브라우저 전역 + Node `require`). 테스트 대상.
+    (`spaces.js` 공간 목록·작업 파일 v2·집 전체 핀 번호, `pin-guide.js` 핀 들기·확인할 것·서는 곳 문장, `home-layout.js` 문 연결·배치도)
   - `store.js`(상태·되돌리기·IndexedDB), `pano-editor.js`(파노라마 위 보정), `plan-editor.js`(도면 SVG), `view3d.js`(three.js), `capture.js`(카메라+방향 센서 촬영), `ai.js`(서버 호출), `app.js`(화면 흐름) — ES 모듈.
   - three.js는 import map으로 jsdelivr `three@0.160.0`을 쓴다. 3D 모듈은 동적 import라 CDN이 막혀도 나머지는 동작한다.
 - `server/` — Flask AI 서버. HorizonNet(MIT, 가중치는 `server/models/`, git 제외)으로 방 모서리, BAZE 비전 모델로 가구·문·창 방향. 키는 `server/.env`(git 제외).
 - `tools/make_synthetic.py` — 정답을 아는 합성 방 렌더러. `web/samples/`와 `tests/fixtures/`를 만든다.
-- `tests/` — `node --test tests/*.test.js`(기하·핀), `python tests/check_stitch.py`(이어 붙이기), `python tests/test_synthetic.py`(렌더러), `server/tests`(서버).
+- `tests/` — `node --test tests/*.test.js`(기하·핀·공간·배치도), `python tests/check_stitch.py`(이어 붙이기), `python tests/test_synthetic.py`(렌더러), `server/tests`(서버).
 
 ## 규칙
 

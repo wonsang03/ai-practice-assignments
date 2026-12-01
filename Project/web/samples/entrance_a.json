@@ -1,0 +1,67 @@
+{
+  "format": "banglog-room",
+  "version": 1,
+  "units": "m",
+  "camera": {
+    "height": 1.51
+  },
+  "ceilingHeight": 2.3,
+  "corners": [
+    [
+      -0.6,
+      0.75
+    ],
+    [
+      0.6,
+      0.75
+    ],
+    [
+      0.6,
+      -0.55
+    ],
+    [
+      -0.6,
+      -0.55
+    ]
+  ],
+  "openings": [
+    {
+      "id": "o1",
+      "type": "door",
+      "wall": 2,
+      "offset": 0.15,
+      "width": 0.9,
+      "height": 2.05,
+      "sill": 0,
+      "hinge": "start"
+    },
+    {
+      "id": "o2",
+      "type": "door",
+      "wall": 0,
+      "offset": 0.2,
+      "width": 0.8,
+      "height": 2.05,
+      "sill": 0,
+      "hinge": "end"
+    }
+  ],
+  "furniture": [
+    {
+      "id": "f1",
+      "type": "shoe_cabinet",
+      "label": "신발장",
+      "x": -0.425,
+      "y": 0.1,
+      "w": 0.9,
+      "d": 0.35,
+      "h": 1.2,
+      "rot": -1.5708
+    }
+  ],
+  "pano": {
+    "width": 2048,
+    "height": 1024,
+    "source": "synthetic"
+  }
+}

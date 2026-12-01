@@ -13,10 +13,20 @@ const S = window.BLStitch;
 const DEG = Math.PI / 180;
 const $ = (s) => document.querySelector(s);
 
-export const RINGS = [
-  { pitch: -28 * DEG, count: 12, name: "바닥 쪽" },
-  { pitch: 25 * DEG, count: 10, name: "천장 쪽" }
-];
+// 공간 종류별 촬영 줄(2026-12-01). 좁은 공간(화장실·현관·다용도실·베란다)은 벽이 가까워 벽과 바닥이 만나는 선이
+// −60°보다 아래에 있어서 첫 바퀴를 더 숙인다. small 줄은 tests/eval_capture.py(합성 화장실·베란다·현관)로 정했다.
+export const RING_PROFILES = {
+  normal: [
+    { pitch: -28 * DEG, count: 12, name: "바닥 쪽" },
+    { pitch: 25 * DEG, count: 10, name: "천장 쪽" }
+  ],
+  small: [
+    { pitch: -50 * DEG, count: 8, name: "바닥 쪽" },
+    { pitch: 0, count: 10, name: "정면" },
+    { pitch: 40 * DEG, count: 6, name: "천장 쪽" }
+  ]
+};
+export let RINGS = RING_PROFILES.normal;
 const ALIGN_TOL = 4 * DEG;
 const HOLD_MS = 450;
 const MAX_SIDE = 960;            // 저장하는 사진의 긴 변(이어 붙이기 속도와 화질의 절충)
@@ -64,17 +74,18 @@ export function cameraPose(alpha, beta, gamma, screenAngle) {
 }
 
 /** 찍어야 할 방향 목록(첫 장 방위 기준 상대 방위). */
-export function captureTargets() {
-  const list = [];
-  RINGS.forEach((r, ri) => { for (let k = 0; k < r.count; k++) list.push({ yaw: wrap((k * 2 * Math.PI) / r.count), pitch: r.pitch, ring: ri }); });
+export function captureTargets(profile) {
+  const list = [], rings = RING_PROFILES[profile] || RINGS;
+  rings.forEach((r, ri) => { for (let k = 0; k < r.count; k++) list.push({ yaw: wrap((k * 2 * Math.PI) / r.count), pitch: r.pitch, ring: ri }); });
   return list;
 }
 
-export function openCapture({ onDone, onToast }) {
+export function openCapture({ onDone, onToast, profile }) {
+  RINGS = RING_PROFILES[profile] || RING_PROFILES.normal;
   const root = $("#capture"), video = $("#cap-video"), guide = $("#cap-guide"), ring = $("#cap-ring");
   const msg = $("#cap-msg"), progress = $("#cap-progress"), shutter = $("#cap-shutter"), finishBtn = $("#cap-finish");
   const cap = { shots: [], pose: null, yaw0: null, holdSince: 0, stream: null, running: true, lastRate: 0, finishing: false, hfov: 45 };
-  const targets = captureTargets();
+  const targets = captureTargets(profile in RING_PROFILES ? profile : "normal");
 
   // 아이폰: 클릭 직후(await 전에) 권한을 물어야 한다
   const permission = typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function"
@@ -129,7 +140,7 @@ export function openCapture({ onDone, onToast }) {
     setTimeout(() => {
       if (!cap.pose) msg.textContent = "이 기기에서는 방향 센서를 읽을 수 없어요. 휴대폰에서 열거나, 360° 사진을 올려 주세요.";
     }, 1500);
-    msg.textContent = START_MSG;
+    msg.textContent = START_MSG + (RINGS.length > 2 ? " 좁은 곳이라 바닥 쪽·정면·천장 쪽 세 바퀴를 돌아요." : "");
     requestAnimationFrame(tick);
   }
 
@@ -230,13 +241,13 @@ export function openCapture({ onDone, onToast }) {
     drawRing();
   }
 
-  /** 아래 동그라미: 바깥 고리 = 바닥 쪽 줄, 안쪽 고리 = 천장 쪽 줄. 주황 바늘 = 지금 보는 방향. */
+  /** 아래 동그라미: 바깥 고리부터 바닥 쪽 → 천장 쪽 줄. 주황 바늘 = 지금 보는 방향. */
   function drawRing() {
     const ctx = ring.getContext("2d"), cx = 110, cy = 110;
     ctx.clearRect(0, 0, 220, 220);
     ctx.fillStyle = "rgba(0,0,0,.45)"; ctx.beginPath(); ctx.arc(cx, cy, 104, 0, Math.PI * 2); ctx.fill();
     RINGS.forEach((r, ri) => {
-      const R = ri === 0 ? 90 : 66;
+      const R = 90 - ri * (RINGS.length > 2 ? 20 : 24);
       targets.filter((t) => t.ring === ri).forEach((t) => {
         const a0 = t.yaw - Math.PI / r.count - Math.PI / 2, a1 = t.yaw + Math.PI / r.count - Math.PI / 2;
         ctx.beginPath(); ctx.arc(cx, cy, R, a0 + 0.04, a1 - 0.04);

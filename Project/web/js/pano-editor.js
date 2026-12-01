@@ -105,7 +105,7 @@ export class PanoEditor {
     room.furniture.forEach((f, i) => {
       const sel = state.selection && state.selection.kind === "furniture" && state.selection.index === i;
       G.furnitureEdges(f).forEach((e) => this.strokeCurve(G.segmentCurve(e[0], e[1], h, 14), sel ? COLORS.furnSel : COLORS.furn, sel ? 2.4 : 1.4));
-      const top = G.uvFromPoint(f.x, f.y, f.h + 0.05, h);
+      const top = G.uvFromPoint(f.x, f.y, G.furnitureZ(f) + f.h + 0.05, h);
       this.label(top.u, top.v, f.label || (G.FURNITURE_TYPES[f.type] || {}).label || "가구", sel);
     });
 

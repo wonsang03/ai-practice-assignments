@@ -146,11 +146,22 @@
 
   /** 위·아래 줄끼리 겹치는 쌍: 사진마다 위쪽 줄에서 방위가 가장 가까운 사진. */
   function crossRingPairs(shots) {
-    var pairs = [];
+    // 줄(ring) = 기울기가 20° 넘게 차이 나는 무리. 바로 위 줄하고만 짝짓는다(2026-12-01: 세 줄 촬영에서
+    // 맨 아래(−50°)와 맨 위(+40°)는 겹치는 곳이 없는데 방위만 같아 짝이 되면 정렬이 틀어진다).
+    var levels = [];
+    shots.map(function (s) { return s.pitch; }).sort(function (a, b) { return a - b; }).forEach(function (p) {
+      if (!levels.length || p - levels[levels.length - 1] > 20 * DEG) levels.push(p);
+    });
+    function ringOf(s) {
+      var r = 0;
+      levels.forEach(function (lv, i) { if (s.pitch >= lv - 1e-9) r = i; });
+      return r;
+    }
+    var rings = shots.map(ringOf), pairs = [];
     shots.forEach(function (a, i) {
       var best = -1, bd = Infinity;
       shots.forEach(function (b, j) {
-        if (b.pitch - a.pitch <= 20 * DEG) return; // 위쪽 줄만 본다(같은 쌍이 두 번 들어가지 않게)
+        if (rings[j] !== rings[i] + 1) return; // 바로 위 줄만(같은 쌍이 두 번 들어가지 않게)
         var d = Math.abs(angleDiff(b.yaw, a.yaw));
         if (d < bd) { bd = d; best = j; }
       });

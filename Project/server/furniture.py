@@ -42,13 +42,38 @@ FURNITURE_TYPES = {
     "chair": "의자",
     "wardrobe": "옷장",
     "shelf": "선반·수납장",
-    "kitchen": "주방(싱크대)",
+    "kitchen": "주방(싱크대·화구)",
     "fridge": "냉장고",
     "washer": "세탁기",
     "table": "테이블",
     "sofa": "소파",
     "tv": "TV·모니터",
+    # 2026-12-01 화장실·현관 설비
+    "toilet": "변기",
+    "basin": "세면대",
+    "shower": "샤워부스",
+    "bathtub": "욕조",
+    "shoe_cabinet": "신발장",
+    "boiler": "보일러",
+    "aircon": "에어컨",
     "other": "기타",
+}
+
+# 공간 종류(앱의 공간 고르기) → (한국어 이름, 그 공간에 흔한 물건). 프롬프트에 넣어 먼저 찾게 한다.
+SPACE_HINTS = {
+    "room": ("방", ("bed", "desk", "wardrobe", "shelf", "aircon")),
+    "living": ("거실", ("sofa", "table", "tv", "shelf", "aircon")),
+    "kitchen": ("부엌", ("kitchen", "fridge", "washer")),
+    "bathroom": ("화장실", ("toilet", "basin", "shower", "bathtub", "washer")),
+    "balcony": ("베란다", ("washer", "boiler")),
+    "entrance": ("현관", ("shoe_cabinet",)),
+    "utility": ("다용도실", ("washer", "boiler", "shelf")),
+}
+# 같은 말이 공간에 따라 다른 물건이다: 화장실의 sink는 세면대, 현관의 cabinet은 신발장.
+_SPACE_ALIASES = {
+    "bathroom": {"sink": "basin", "싱크대": "basin", "wash basin": "basin", "cabinet": "shelf"},
+    "entrance": {"cabinet": "shoe_cabinet", "수납장": "shoe_cabinet", "storage": "shoe_cabinet", "shelf": "shoe_cabinet",
+                 "shelves": "shoe_cabinet"},
 }
 OPENING_TYPES = ("door", "window")
 
@@ -69,6 +94,15 @@ _TYPE_ALIASES = {
     "테이블": "table", "식탁": "table", "탁자": "table",
     "couch": "sofa", "소파": "sofa",
     "television": "tv", "monitor": "tv", "tv monitor": "tv", "모니터": "tv", "티비": "tv", "tv·모니터": "tv",
+    "주방(싱크대·화구)": "kitchen", "화구": "kitchen", "가스레인지": "kitchen", "인덕션": "kitchen",
+    "toilet bowl": "toilet", "wc": "toilet", "변기": "toilet",
+    "washbasin": "basin", "wash basin": "basin", "bathroom sink": "basin", "lavatory": "basin", "세면대": "basin",
+    "shower booth": "shower", "shower stall": "shower", "shower cabin": "shower", "샤워부스": "shower", "샤워실": "shower",
+    "샤워": "shower",
+    "tub": "bathtub", "bath": "bathtub", "욕조": "bathtub",
+    "shoe cabinet": "shoe_cabinet", "shoe rack": "shoe_cabinet", "shoe shelf": "shoe_cabinet", "신발장": "shoe_cabinet",
+    "water heater": "boiler", "gas boiler": "boiler", "보일러": "boiler",
+    "air conditioner": "aircon", "air conditioning": "aircon", "ac": "aircon", "a/c": "aircon", "에어컨": "aircon",
     "기타": "other",
 }
 _OPENING_ALIASES = {
@@ -80,11 +114,21 @@ _CONFIDENCE_ALIASES = {"high": "high", "medium": "medium", "mid": "medium", "low
                        "높음": "high", "보통": "medium", "중간": "medium", "낮음": "low"}
 
 _TYPE_LIST = ", ".join(f"{t}({name})" for t, name in FURNITURE_TYPES.items())
-PROMPT = f"""이 사진은 방 안에서 찍은 360° 파노라마(등장방형)입니다. 사진의 왼쪽 끝과 오른쪽 끝은 같은 방향이라 서로 이어집니다.
+
+
+def build_prompt(space=None):
+    """공간 종류를 알면 '이 사진은 화장실…'과 흔한 물건 목록을 넣는다. 모르는 공간은 기본 문장."""
+    hint = SPACE_HINTS.get(space) if isinstance(space, str) else None
+    where = f"{hint[0]} 안" if hint else "방 안"
+    common = ""
+    if hint:
+        names = ", ".join(f"{t}({FURNITURE_TYPES[t]})" for t in hint[1])
+        common = f"\n- 이 공간은 {hint[0]}입니다. 특히 {names}이(가) 있는지 먼저 살펴보세요."
+    return f"""이 사진은 {where}에서 찍은 360° 파노라마(등장방형)입니다. 사진의 왼쪽 끝과 오른쪽 끝은 같은 방향이라 서로 이어집니다.
 사진 위에 {GRID_STEP_DEG}°마다 노란 세로 눈금선을 그리고 위·아래에 각도를 적어 두었습니다. 왼쪽 끝이 0°, 오른쪽 끝이 360°입니다.
 
-방에 있는 가구와 문·창문을 찾아, 각각이 사진에서 가로로 차지하는 범위를 이 각도로 알려 주세요.
-- 가구 type은 다음 중 하나만 씁니다: {_TYPE_LIST}
+공간에 있는 가구·설비와 문·창문을 찾아, 각각이 사진에서 가로로 차지하는 범위를 이 각도로 알려 주세요.
+- 가구 type은 다음 중 하나만 씁니다: {_TYPE_LIST}{common}
 - label은 그 물건의 짧은 한국어 이름입니다(예: "2인용 소파").
 - start는 물건의 왼쪽 끝 각도, end는 오른쪽 끝 각도입니다(0~360). 물건이 오른쪽 끝(360°)을 넘어 왼쪽 끝(0°)으로 이어지면 start를 end보다 크게 씁니다(예: start 350, end 15).
 - confidence는 high, medium, low 중 하나입니다.
@@ -92,6 +136,9 @@ PROMPT = f"""이 사진은 방 안에서 찍은 360° 파노라마(등장방형)
 반드시 아래 JSON 형식으로만 답하고, 다른 설명은 붙이지 마세요.
 {{"items": [{{"type": "bed", "label": "침대", "start": 120, "end": 165, "confidence": "high"}}], "openings": [{{"type": "door", "start": 300, "end": 320}}]}}
 확실히 보이지 않는 것은 넣지 마세요. 없으면 빈 배열로 답하세요."""
+
+
+PROMPT = build_prompt(None)
 
 
 class FurnitureError(Exception):
@@ -185,13 +232,13 @@ def to_data_url(data, mime="image/jpeg"):
     return f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
 
 
-def build_payload(jpeg_bytes, model):
+def build_payload(jpeg_bytes, model, space=None):
     return {
         "model": model,
         "messages": [{
             "role": "user",
             "content": [
-                {"type": "text", "text": PROMPT},
+                {"type": "text", "text": build_prompt(space)},
                 {"type": "image_url", "image_url": {"url": to_data_url(jpeg_bytes)}},
             ],
         }],
@@ -248,9 +295,12 @@ def _norm_key(value):
     return re.sub(r"[\s_\-]+", " ", str(value)).strip().lower()
 
 
-def normalize_type(value):
-    """가구 type → DESIGN 4장 표의 type. 모르는 이름은 "other"."""
+def normalize_type(value, space=None):
+    """가구 type → DESIGN 4장 표의 type. 모르는 이름은 "other". space(화장실 등)에 따라 같은 말을 다르게 읽는다."""
     key = _norm_key(value or "")
+    space_alias = _SPACE_ALIASES.get(space, {}) if isinstance(space, str) else {}
+    if key in space_alias:
+        return space_alias[key]
     if key in FURNITURE_TYPES:
         return key
     return _TYPE_ALIASES.get(key, "other")
@@ -367,7 +417,7 @@ def _first_list(data, keys):
     return []
 
 
-def parse_response(text):
+def parse_response(text, space=None):
     """모델의 답 → {"items": [...], "openings": [...]}. JSON을 못 찾으면 FurnitureError."""
     data = load_json(text or "")
     if isinstance(data, list):  # 배열만 왔으면 가구 목록으로 본다
@@ -383,13 +433,13 @@ def parse_response(text):
         if not isinstance(raw, dict):
             continue
         # 모델이 가구 목록에 문·창을 넣은 경우 openings로 옮긴다
-        if normalize_type(raw.get("type")) == "other" and normalize_opening_type(raw.get("type")):
+        if normalize_type(raw.get("type"), space) == "other" and normalize_opening_type(raw.get("type")):
             raw_openings.append(raw)
             continue
         rng = degrees_to_u_range(*_range_of(raw))
         if rng is None:
             continue
-        t = normalize_type(raw.get("type"))
+        t = normalize_type(raw.get("type"), space)
         items.append({
             "type": t,
             "label": _clean_label(raw.get("label") or raw.get("name") or raw.get("이름"), FURNITURE_TYPES[t]),
@@ -473,18 +523,19 @@ def chat(payload, config, session=requests):
         raise FurnitureError("모델의 응답 형식을 이해하지 못했습니다. 다시 시도해 주세요.", 502, "bad_body") from None
 
 
-def detect_furniture(pil_image, config, session=requests):
-    """파노라마(PIL 이미지)에서 가구·문·창을 찾는다.
+def detect_furniture(pil_image, config, session=requests, space=None):
+    """파노라마(PIL 이미지)에서 가구·문·창을 찾는다. space = 공간 종류(SPACE_HINTS의 키, 모르면 무시).
 
     돌려주는 값: {"items": [{"type", "label", "u0", "u1", "confidence"}], "openings": [{"type", "u0", "u1"}],
     "model": 모델 ID}. 실패하면 FurnitureError.
     """
     if not config.api_key:
         raise FurnitureError(MSG_NO_KEY, 503, "missing_key")
+    space = space if space in SPACE_HINTS else None
     jpeg = encode_jpeg(make_grid_image(pil_image))
-    text = chat(build_payload(jpeg, config.vision_model), config, session)
+    text = chat(build_payload(jpeg, config.vision_model, space), config, session)
     try:
-        result = parse_response(text)
+        result = parse_response(text, space)
     except FurnitureError as e:
         raise FurnitureError(_scrub(str(e), config.api_key), e.status, e.reason) from None
     result["model"] = config.vision_model

@@ -67,13 +67,18 @@ function midTheta(u0, u1) {
   return (G.wrapU(u0 + span / 2) - 0.5) * G.TAU;
 }
 
-/** BAZE 비전으로 가구·문·창의 방향을 받아, 현재 도면의 벽에 붙여 놓는다. */
-export async function estimateFurniture(img, room) {
-  const body = await call("/api/furniture", { method: "POST", body: form(await panoBlob(img)) }, 90000);
+/**
+ * BAZE 비전으로 가구·문·창의 방향을 받아, 현재 도면의 벽에 붙여 놓는다.
+ * spaceType(화장실·현관…)을 함께 보내면 서버가 그 공간에 흔한 물건을 먼저 찾고, '싱크대'를 화장실에선 세면대로 읽는다.
+ * 서버는 방위만 돌려주므로 크기·벽걸이 높이(z)는 여기서 종류 기본값으로 붙인다.
+ */
+export async function estimateFurniture(img, room, spaceType) {
+  const body = await call("/api/furniture", { method: "POST", body: form(await panoBlob(img), spaceType ? { space: spaceType } : null) }, 90000);
   const furniture = [], openings = [];
   (body.items || []).forEach((it, i) => {
     const t = G.FURNITURE_TYPES[it.type] ? it.type : "other", def = G.FURNITURE_TYPES[t];
     const base = { id: "ai" + Date.now().toString(36) + i, type: t, label: it.label || def.label, w: def.w, d: def.d, h: def.h, x: 0, y: 0, rot: 0, ai: it.confidence || "medium" };
+    if (def.z) base.z = def.z;
     const f = G.snapFurnitureToWall(room, base, midTheta(it.u0, it.u1));
     // 파노라마에서 차지한 폭으로 가구 폭을 가늠한다(벽까지 거리 × 각도 폭)
     const span = (it.u1 >= it.u0 ? it.u1 - it.u0 : it.u1 + 1 - it.u0) * G.TAU;

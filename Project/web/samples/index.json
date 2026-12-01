@@ -46,6 +46,51 @@
       "room": "dorm_e.json",
       "width": 2048,
       "height": 1024
+    },
+    {
+      "id": "bath_a",
+      "title": "화장실 — 1.4×2.0 m",
+      "description": "변기·벽걸이 세면대·유리 샤워부스. 좁아서 벽과 바닥이 만나는 선이 아주 아래에 있어요. '화장실' 공간에 넣어 보세요.",
+      "image": "bath_a.jpg",
+      "room": "bath_a.json",
+      "width": 2048,
+      "height": 1024
+    },
+    {
+      "id": "balcony_a",
+      "title": "베란다 — 1.2×3.2 m",
+      "description": "바깥 큰 창, 방으로 가는 유리문, 세탁기·벽걸이 보일러. '베란다' 공간에 넣어 보세요.",
+      "image": "balcony_a.jpg",
+      "room": "balcony_a.json",
+      "width": 2048,
+      "height": 1024
+    },
+    {
+      "id": "entrance_a",
+      "title": "현관 — 1.2×1.3 m",
+      "description": "현관문과 방으로 가는 문, 신발장. '현관' 공간에 넣어 보세요.",
+      "image": "entrance_a.jpg",
+      "room": "entrance_a.json",
+      "width": 2048,
+      "height": 1024
+    },
+    {
+      "id": "home_room",
+      "title": "원룸 F — 합성 집의 방 3.0×4.2 m",
+      "description": "큰 창(베란다 쪽)·화장실 문·현관문, 침대·책상·옷장·싱크대·냉장고·벽걸이 에어컨.",
+      "image": "home_room.jpg",
+      "room": "home_room.json",
+      "width": 2048,
+      "height": 1024
+    }
+  ],
+  "homes": [
+    {
+      "id": "home_a",
+      "title": "합성 집 — 원룸(방·화장실·베란다)",
+      "description": "방 위쪽 큰 창 너머 베란다, 왼쪽 문 너머 화장실, 아래 현관문. 공간마다 정답 방이 들어 있어 바로 배치도를 볼 수 있어요.",
+      "image": "home_room.jpg",
+      "project": "home_a.json"
     }
   ]
 }
