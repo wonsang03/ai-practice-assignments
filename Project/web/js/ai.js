@@ -34,13 +34,15 @@ async function call(path, init, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs || 60000);
   try {
     let res;
-    try {
-      res = await fetch(serverUrl() + path, Object.assign({ signal: ctrl.signal }, init || {}));
-    } catch (e) {
-      // 임시 터널·클라우드는 가끔 한 번 끊긴다: 연결 오류면 2초 뒤 한 번만 다시
-      if (!(e instanceof TypeError)) throw e;
-      await new Promise((r) => setTimeout(r, 2000));
-      res = await fetch(serverUrl() + path, Object.assign({ signal: ctrl.signal }, init || {}));
+    // 임시 터널·클라우드는 새 주소를 연 직후나 가끔 연결이 끊긴다: 연결 오류면 3초 간격으로 3번까지 다시
+    for (let attempt = 0; ; attempt++) {
+      try {
+        res = await fetch(serverUrl() + path, Object.assign({ signal: ctrl.signal }, init || {}));
+        break;
+      } catch (e) {
+        if (!(e instanceof TypeError) || attempt >= 3) throw e;
+        await new Promise((r) => setTimeout(r, 3000));
+      }
     }
     let body = null;
     try { body = await res.json(); } catch (e) { /* JSON 아님 */ }
