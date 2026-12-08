@@ -49,7 +49,8 @@
   .status[data-state="on"] { background: var(--ok-soft); }
   .status[data-state="on"] .dot { background: var(--ok); box-shadow: 0 0 0 4px var(--ok-soft); }
   .status[data-state="partial"] { background: var(--warn-soft); }
-  .status[data-state="partial"] .dot { background: var(--warn); }
+  .status[data-state="partial"] .dot, .status[data-state="blocked"] .dot { background: var(--warn); }
+  .status[data-state="blocked"] { background: var(--warn-soft); }
   @keyframes blink { from { opacity: 0.25; } to { opacity: 1; } }
   .status b { display: block; }
   .status span { font-size: 14px; color: var(--muted); }
@@ -189,12 +190,27 @@
           "run_server.bat(360° 전용)으로 켰다면 끄고 Project 폴더의 start.bat으로 다시 켜세요. 360° 방식은 지금도 쓸 수 있어요.");
       }
     } catch (e) {
-      show("off", isPhone ? "휴대폰에서는 확인할 수 없어요" : "아직 꺼져 있어요",
-        isPhone ? "PC에서 start.bat을 켠 뒤 PC 화면의 QR을 찍으세요." : "아래 순서대로 start.bat을 켜면 몇 초 안에 저절로 초록불이 돼요.");
+      // 꺼져 있을 때와 브라우저가 막았을 때(Chrome·Edge의 '로컬 네트워크 액세스' 거부) 모두 같은 오류라, 권한 상태로 가른다
+      if (!isPhone && (await lnaState()) === "denied") {
+        show("blocked", "브라우저가 이 PC 확인을 막았어요",
+          "주소창 왼쪽 아이콘 → 사이트 권한 → '로컬 네트워크 액세스'(또는 '이 기기의 앱·서비스')를 허용으로 바꾸세요. 서버가 켜져 있다면 '앱 열기'는 그대로 돼요.");
+      } else {
+        show("off", isPhone ? "휴대폰에서는 확인할 수 없어요" : "아직 꺼져 있어요",
+          isPhone ? "PC에서 start.bat을 켠 뒤 PC 화면의 QR을 찍으세요." : "아래 순서대로 start.bat을 켜면 몇 초 안에 저절로 초록불이 돼요.");
+      }
     } finally {
       clearTimeout(t);
     }
     schedule();
+  }
+
+  async function lnaState() {
+    // 브라우저마다 권한 이름이 달라 차례로 물어본다. 모르는 이름이면 오류 → 다음 이름. 아무것도 모르면 "".
+    if (!navigator.permissions) return "";
+    for (const name of ["local-network-access", "loopback-network", "local-network"]) {
+      try { return (await navigator.permissions.query({ name })).state; } catch (e) { /* 다음 이름 */ }
+    }
+    return "";
   }
 
   function schedule() {
