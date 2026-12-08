@@ -14,7 +14,19 @@ import sys
 from pathlib import Path
 
 SERVER_DIR = Path(__file__).resolve().parent.parent
-VENV3D = SERVER_DIR / ".venv3d"
+
+
+def venv3d_dir():
+    """3D용 가상환경 폴더. 그 환경의 파이썬으로 돌고 있으면 그 폴더, 아니면 예전 자리(server/.venv3d).
+    2026-12-08: 압축을 깊은 폴더에 풀면 server/.venv3d 안 경로가 Windows 260자 제한을 넘어 PyTorch 설치가 실패해서,
+    start.bat은 새 설치를 짧은 자리(%LOCALAPPDATA%\\BangLogScan\\venv3d)에 만든다. 이미 있는 server/.venv3d는 그대로 쓴다."""
+    here = Path(sys.prefix)
+    if here != Path(sys.base_prefix) and ((here / "setup-ok").exists() or here.name.endswith("venv3d")):
+        return here
+    return SERVER_DIR / ".venv3d"
+
+
+VENV3D = venv3d_dir()
 
 # 모델 가중치(VGGT 약 5 GB, SAM2.1-small)는 Hugging Face 캐시에 받는다. 3D용 가상환경 폴더 안에 두면 git에서 빠지고 한곳에 모인다.
 os.environ.setdefault("HF_HOME", str(VENV3D / "hf"))

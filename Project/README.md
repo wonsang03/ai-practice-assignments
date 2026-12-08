@@ -67,7 +67,7 @@ AI 결과는 모두 **추정**이고 직접 고칠 수 있습니다. PC 서버 �
 0. (편하게) **[시작하기 페이지](https://wonsang03.github.io/ai-practice-assignments/Project/)** 를 PC에서 열어 두면 아래 순서를 안내하고, 서버가 켜졌는지 저절로 확인해 초록불과 **앱 열기**·**QR** 버튼을 보여 줍니다(브라우저가 "이 기기의 다른 앱에 접근" 허락을 물으면 허용).
 1. 이 저장소를 내려받습니다: 시작하기 페이지의 **ZIP 내려받기**(약 20 MB) 또는 GitHub **Code → Download ZIP** 후 압축 풀기(또는 `git clone`).
 2. **`Project/start.bat`을 더블 클릭**합니다. 끝입니다.
-   - **처음 한 번**은 필요한 것을 알아서 설치합니다(약 10 GB, 인터넷 속도에 따라 20~40분): 파이썬 가상환경 `server/.venv3d` →
+   - **처음 한 번**은 필요한 것을 알아서 설치합니다(약 10 GB, 인터넷 속도에 따라 20~40분): 파이썬 가상환경 `%LOCALAPPDATA%\BangLogScan\venv3d` →
      그래픽카드에 맞는 PyTorch(NVIDIA면 CUDA, 없으면 CPU) → 패키지 → VGGT·SAM2 코드(고정 커밋) → 모델 가중치(VGGT-1B 약 7 GB, SAM2.1-small, HorizonNet).
      HorizonNet 가중치는 학습 데이터 이용 조건 동의를 물어봅니다(`y`). 중간에 끊겨도 `start.bat`을 다시 누르면 받은 데까지 이어서 합니다.
    - **두 번째부터**는 바로 켜집니다(모델을 GPU에 올리는 데 30초~3분).
@@ -80,10 +80,11 @@ AI 결과는 모두 **추정**이고 직접 고칠 수 있습니다. PC 서버 �
 | 운영체제 | Windows 10/11 (macOS·Linux는 아래 수동 설치) |
 | 파이썬 | 3.10~3.13 ([python.org](https://www.python.org/downloads/)에서 설치할 때 "Add python.exe to PATH" 체크). 없으면 `start.bat`이 안내 |
 | 그래픽카드 | NVIDIA 8 GB 권장(15장 약 50초). 없으면 CPU로 돌지만 훨씬 느립니다(시험하지 않음) |
-| 디스크 | 약 15 GB |
+| 디스크 | 약 15 GB (C 드라이브의 `%LOCALAPPDATA%\BangLogScan`) |
 
+- **설치 자리**: 프로젝트를 어디에 풀었든 가상환경·모델은 `%LOCALAPPDATA%\BangLogScan\venv3d`(보통 `C:\Users\<이름>\AppData\Local\BangLogScan`)에 설치합니다. 압축을 깊은 폴더에 풀면 프로젝트 안 경로가 Windows 260자 제한을 넘어 PyTorch 설치가 실패하기 때문입니다(실제로 확인). 새 버전 ZIP을 받아도 이 설치를 그대로 씁니다. 지우려면 그 폴더를 지우면 됩니다. 다른 드라이브에 두려면 명령 창에서 `set BANGLOG_VENV=D:\BangLog\venv3d` 후 `start.bat`. 예전에 만든 `server\.venv3d`가 있으면 그것을 씁니다.
 - 옵션: `start.bat --no-tunnel`(휴대폰 임시 주소 없이 이 PC에서만), `--port 5006`, `--no-browser`.
-- 수동 설치(macOS·Linux 포함): `python -m venv server/.venv3d` → 그 파이썬으로 `python server/setup_3d.py` → `python server/serve.py`.
+- 수동 설치(macOS·Linux 포함): `python -m venv ~/banglog-venv3d` → 그 파이썬으로 `python server/setup_3d.py` → `python server/serve.py`(폴더 이름이 `venv3d`로 끝나면 가중치도 그 안 `hf/`에 받음).
 - 휴대폰 접속은 serveo.net 임시 주소(무료·계정 없음, Windows 기본 ssh)를 씁니다. 주소에는 접속 열쇠(`?k=`)가 붙어서, 주소만 안 사람은 PC의 AI를 쓸 수 없습니다.
 - 사용 허락: VGGT-1B 가중치는 **비상업** 이용 조건입니다(수업 과제 용도). SAM2는 Apache-2.0, HorizonNet 코드는 MIT.
 
@@ -325,7 +326,7 @@ Project/
 │  └─ samples/             합성 예시 방(사진 + 정답 JSON)
 ├─ server/                 Flask AI 서버 (HorizonNet + BAZE)
 │  ├─ serve.py             웹앱 + API + 임시 주소 + 접속 열쇠 QR
-│  ├─ setup_3d.py          .venv3d 설치(PyTorch·VGGT·SAM2 코드·가중치), requirements-3d.txt
+│  ├─ setup_3d.py          3D용 가상환경 설치(PyTorch·VGGT·SAM2 코드·가중치), requirements-3d.txt
 │  └─ scan3d/              사진 여러 장 → VGGT 3D → 방 윤곽·가구 → 이름(BAZE+SAM2) → 방 데이터, 작업 줄·API
 ├─ deploy/hf-space/        Hugging Face Space용 Dockerfile·설명(tools/build_space.py로 합침)
 ├─ tools/make_synthetic.py 합성 방 렌더러(예시·테스트 데이터 생성)

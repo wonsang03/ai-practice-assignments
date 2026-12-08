@@ -14,7 +14,7 @@
   - `scan-capture.js`(2026-12-08) — 사진 여러 장 '안내 따라 찍기' 화면(카메라·기울기 센서·확인 지도). ES 모듈.
 - `server/` — Flask AI 서버. HorizonNet(MIT, 가중치는 `server/models/`, git 제외)으로 방 모서리, BAZE 비전 모델로 가구·문·창 방향. 키는 `server/.env`(git 제외).
   - `scan3d/`(2026-12-08) — 사진 여러 장 → VGGT-1B 3D → 방 윤곽·가구 덩어리(`layout3d`) → BAZE+SAM2 이름(`naming`) → 방 데이터(`convert`). 작업 줄(`jobs`), API(`routes`).
-    무거운 패키지는 `server/.venv3d`(git 제외, 가중치도 그 안 `hf/`)에. 작업 폴더 `server/scan_jobs/`(실제 집 사진, git 제외).
+    무거운 패키지는 3D용 가상환경(가중치도 그 안 `hf/`)에: 새 설치는 `%LOCALAPPDATA%\BangLogScan\venv3d`(깊은 폴더의 260자 경로 제한 피하기), 예전 설치·개발 PC는 `server/.venv3d`(git 제외). 위치는 `scan3d.venv3d_dir()`이 돌고 있는 파이썬으로 정한다. 작업 폴더 `server/scan_jobs/`(실제 집 사진, git 제외).
   - `serve.py` — 웹앱+API를 같이 내주고, 휴대폰용 임시 주소(serveo)와 접속 열쇠 QR(`/qr`)을 띄운다. `Project/start.bat`이 `setup_3d.py`(처음 설치) 뒤 이걸 켠다.
 - `tools/make_synthetic.py` — 정답을 아는 합성 방 렌더러. `web/samples/`와 `tests/fixtures/`를 만든다.
 - `tools/eval_scan.py` — 켜 둔 서버로 정답 있는 사진 세트를 돌려 방 윤곽 IoU·가구 찾음을 잰다(실제 방 세트는 `.venv3d/report/testsets`, 로컬 전용).

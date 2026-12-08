@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""start.bat이 부르는 처음 한 번 설치 도우미. server/.venv3d의 파이썬으로 돈다.
+"""start.bat이 부르는 처음 한 번 설치 도우미. 3D용 가상환경(새 설치는 %LOCALAPPDATA%\\BangLogScan\\venv3d, 예전 설치는 server/.venv3d)의 파이썬으로 돈다.
 
 Created: 2026-12-08
 
@@ -19,7 +19,9 @@ from pathlib import Path
 
 SETUP_VERSION = "1"            # 설치 단계를 바꾸면 올린다 → 다음 start.bat에서 다시 확인·설치
 SERVER = Path(__file__).resolve().parent
-VENV = SERVER / ".venv3d"
+# 이 스크립트를 돌리는 가상환경 = 설치할 곳(scan3d.venv3d_dir와 같은 규칙. 무거운 import 없이 쓰려고 그대로 옮겨 둠)
+_here = Path(sys.prefix)
+VENV = _here if _here != Path(sys.base_prefix) and ((_here / "setup-ok").exists() or _here.name.endswith("venv3d")) else SERVER / ".venv3d"
 MARK = VENV / "setup-ok"
 VGGT_ZIP = "https://github.com/facebookresearch/vggt/archive/a288dd0f14786c93483e45524328726ab7b1b4ce.zip"
 SAM2_ZIP = "https://github.com/facebookresearch/sam2/archive/2b90b9f5ceec907a1c18123530e92e794ad901a4.zip"
