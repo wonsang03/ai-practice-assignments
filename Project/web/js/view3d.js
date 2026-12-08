@@ -118,6 +118,38 @@ export class View3D {
     this.camera.updateProjectionMatrix();
   }
 
+  /**
+   * 사진 여러 장 공간의 점 구름(2026-12-08): { n, xyz: Float32Array(방 좌표 x,y,z), rgb: Uint8Array } 또는 null.
+   * scale: 방 맞추기에서 휴대폰 높이를 고쳐 방 크기가 바뀌었으면 그 비율. 점이 있으면 벽은 조금 뒤로 물리고 가구는 반투명으로
+   * 그려 실제 사진 색 점이 보이게 한다(벽 면과 점이 같은 자리에 있으면 깜빡인다).
+   */
+  setPoints(pts, scale) {
+    if (this.points) { this.scene.remove(this.points); this.points.geometry.dispose(); this.points.material.dispose(); this.points = null; }
+    this.hasPoints = !!(pts && pts.n);
+    if (!this.hasPoints) return;
+    const k = scale > 0 ? scale : 1;
+    const pos = new Float32Array(pts.n * 3);
+    for (let i = 0; i < pts.n; i++) {
+      // 방(x, y, z) → three(X = x, Y = z, Z = −y)
+      pos[i * 3] = pts.xyz[i * 3] * k;
+      pos[i * 3 + 1] = pts.xyz[i * 3 + 2] * k;
+      pos[i * 3 + 2] = -pts.xyz[i * 3 + 1] * k;
+    }
+    // 사진 색(sRGB)을 three.js가 계산에 쓰는 선형 색으로 바꾼다(그대로 넣으면 허옇게 뜬다)
+    const lut = new Float32Array(256);
+    for (let v = 0; v < 256; v++) { const c = v / 255; lut[v] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+    const col = new Float32Array(pts.n * 3);
+    for (let i = 0; i < pts.n * 3; i++) col[i] = lut[pts.rgb[i]];
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    // 6만 점이면 점 사이가 3~4 cm라 이 크기가 빈틈과 '네모 알갱이' 사이의 타협(핀 시점처럼 가까이서도 덜 거칠다)
+    const m = new THREE.PointsMaterial({ size: 0.022, vertexColors: true });
+    this.points = new THREE.Points(g, m);
+    this.points.visible = this.opts.points !== false;
+    this.scene.add(this.points);
+  }
+
   setPano(img) {
     if (this.panoTexture) this.panoTexture.dispose();
     if (!img) { this.panoTexture = null; return; }
@@ -168,10 +200,11 @@ export class View3D {
       rot: Array.from({ length: MAX_BOXES }, (_, i) => i < n ? -(occ[i].rot || 0) : 0)
     };
 
-    // 바닥
+    // 바닥 (점 구름이 있으면 2 cm 아래로: 바닥 점과 겹쳐 깜빡이지 않게)
     const shape = new THREE.Shape(room.corners.map((c) => new THREE.Vector2(c[0], c[1])));
     const floorGeo = new THREE.ShapeGeometry(shape);
     floorGeo.rotateX(-Math.PI / 2);
+    if (this.hasPoints) floorGeo.translate(0, -0.02, 0);
     const floor = new THREE.Mesh(floorGeo, this.material(0xb08d63));
     this.root.add(floor);
 
@@ -215,7 +248,8 @@ export class View3D {
     this.furnitureGroup = new THREE.Group();
     room.furniture.forEach((f) => {
       const geo = new THREE.BoxGeometry(f.w, f.h, f.d), z0 = G.furnitureZ(f);
-      const glass = !G.blocksView(f);
+      // 점 구름이 있으면 가구 상자는 반투명(상자 안의 실제 가구 점이 보이게)
+      const glass = !G.blocksView(f) || this.hasPoints;
       const mat = glass
         ? new THREE.MeshBasicMaterial({ color: FURN_COLOR[f.type] || FURN_COLOR.other, transparent: true, opacity: 0.25, depthWrite: false })
         : this.material(FURN_COLOR[f.type] || FURN_COLOR.other, this.boxIndex.has(f) ? this.boxIndex.get(f) : -1);
@@ -252,7 +286,9 @@ export class View3D {
   }
 
   wallQuad(w, s0, s1, z0, z1, mat) {
-    const p0 = G.add(w.a, G.scale(w.dir, s0)), p1 = G.add(w.a, G.scale(w.dir, s1));
+    // 점 구름이 있으면 벽 면을 8 cm 바깥으로 물린다(벽에 붙은 점이 벽 면에 묻혀 깜빡이지 않게)
+    const a = this.hasPoints && w.inward ? G.add(w.a, G.scale(w.inward, -0.08)) : w.a;
+    const p0 = G.add(a, G.scale(w.dir, s0)), p1 = G.add(a, G.scale(w.dir, s1));
     const geo = new THREE.BufferGeometry();
     const v = [toThree(p0[0], p0[1], z0), toThree(p1[0], p1[1], z0), toThree(p1[0], p1[1], z1), toThree(p0[0], p0[1], z1)];
     geo.setFromPoints([v[0], v[1], v[2], v[0], v[2], v[3]]);
@@ -333,6 +369,7 @@ export class View3D {
     if (this.furnitureGroup) this.furnitureGroup.visible = this.opts.furniture;
     if (this.pinGroup) this.pinGroup.visible = this.opts.pins;
     if (this.ceiling) this.ceiling.visible = this.opts.ceiling;
+    if (this.points) this.points.visible = this.opts.points !== false;
   }
 
   /** 위에서 비스듬히 내려다보는 처음 시점. */

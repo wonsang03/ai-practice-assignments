@@ -11,19 +11,43 @@ const LOCAL_SERVER = "http://127.0.0.1:5005";
 const onPages = typeof location !== "undefined" && /\.github\.io$/.test(location.hostname);
 export const DEFAULT_SERVER = onPages && CLOUD_SERVER ? CLOUD_SERVER : LOCAL_SERVER;
 
+// 2026-12-08: AI 서버가 웹앱도 함께 내주면(start.bat → server/serve.py) 서버가 window.BANGLOG_SERVER를 넣어 준다.
+// 그때는 같은 주소의 /api를 쓴다(휴대폰이 임시 https 주소 하나로 앱과 AI를 같이 씀). 예전에 기억한 ?ai= 주소보다 먼저.
+const SAME_ORIGIN = typeof window !== "undefined" && window.BANGLOG_SERVER ? String(window.BANGLOG_SERVER) : "";
+// 공개 주소로 열 때 QR 주소에 붙는 접속 열쇠(?k=). 서버가 공개 주소로 온 AI 요청을 이 열쇠로 거른다.
+const KEY_KEY = "banglog-scan.key";
+let accessKey = "";
+
 (function rememberServerFromUrl() {
   try {
-    const u = new URLSearchParams(location.search).get("ai");
+    const q = new URLSearchParams(location.search);
+    const u = q.get("ai");
     if (u && /^https?:\/\/[^\s"'<>]+$/.test(u)) localStorage.setItem(KEY, u.replace(/\/+$/, ""));
+    const k = q.get("k");
+    if (k && /^[\w-]{6,64}$/.test(k)) {
+      localStorage.setItem(KEY_KEY, k);
+      // 주소창에 열쇠가 남지 않게(화면을 찍어 공유해도 새지 않게) 지운다
+      q.delete("k");
+      history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
+    }
+    accessKey = localStorage.getItem(KEY_KEY) || k || "";
   } catch (e) { /* 저장이 막힌 환경 */ }
 })();
 
 export function serverUrl() {
+  if (SAME_ORIGIN) return SAME_ORIGIN;
   try { return localStorage.getItem(KEY) || DEFAULT_SERVER; } catch (e) { return DEFAULT_SERVER; }
 }
 
-/** 클라우드(https) 서버인지. 무료 Space는 한동안 안 쓰면 잠들어서 깨우는 데 1~2분 걸린다. */
-export function isRemote() { return /^https:/.test(serverUrl()); }
+/** 이 화면을 AI 서버(내 PC)가 직접 내줬는지. 그러면 작업을 PC에도 보관한다(임시 주소가 바뀌어도 이어서). */
+export function servedByServer() { return !!SAME_ORIGIN; }
+
+/** 클라우드(https) 서버인지. 무료 Space는 한동안 안 쓰면 잠들어서 깨우는 데 1~2분 걸린다. 내 PC가 내준 화면은 아니다. */
+export function isRemote() { return !SAME_ORIGIN && /^https:/.test(serverUrl()); }
+
+function keyHeaders(extra) {
+  return Object.assign(accessKey ? { "X-Scan-Key": accessKey } : {}, extra || {});
+}
 
 export function setServerUrl(url) {
   try { localStorage.setItem(KEY, url.replace(/\/+$/, "")); } catch (e) { /* 저장 불가 */ }
@@ -37,7 +61,9 @@ async function call(path, init, timeoutMs) {
     // 임시 터널·클라우드는 새 주소를 연 직후나 가끔 연결이 끊긴다: 연결 오류면 3초 간격으로 3번까지 다시
     for (let attempt = 0; ; attempt++) {
       try {
-        res = await fetch(serverUrl() + path, Object.assign({ signal: ctrl.signal }, init || {}));
+        const opts = Object.assign({ signal: ctrl.signal }, init || {});
+        opts.headers = keyHeaders(opts.headers);
+        res = await fetch(serverUrl() + path, opts);
         break;
       } catch (e) {
         if (!(e instanceof TypeError) || attempt >= 3) throw e;
@@ -50,6 +76,7 @@ async function call(path, init, timeoutMs) {
     return body;
   } catch (e) {
     if (e.name === "AbortError") throw new Error("AI 서버가 제때 답하지 않았어요. 잠시 후 다시 시도해 주세요.");
+    if (e instanceof TypeError && SAME_ORIGIN) throw new LostError();
     if (e instanceof TypeError) throw new Error(isRemote()
       ? "AI 서버에 연결할 수 없어요. 인터넷 연결을 확인하고 잠시 뒤 다시 시도해 주세요(서버가 잠들어 있으면 깨우는 데 1~2분 걸려요). 직접 맞출 수도 있어요."
       : `AI 서버(${serverUrl()})에 연결할 수 없어요. Project/server/run_server.bat으로 서버를 켰는지 확인해 주세요. 서버 없이도 직접 맞출 수 있어요.`);
@@ -59,11 +86,18 @@ async function call(path, init, timeoutMs) {
   }
 }
 
+/** 임시 공개 주소(15~20분마다 바뀜)가 끊겼을 때. 찍은 사진·작업은 PC에 남아 있어 새 QR로 열면 이어진다. */
+export const LOST_MSG = "PC 서버에 연결하지 못했어요. 임시 주소가 바뀌었을 수 있어요(15~20분마다 바뀜). " +
+  "PC 화면의 새 QR을 찍어 다시 열면 찍던 데서 이어져요.";
+export class LostError extends Error {
+  constructor() { super(LOST_MSG); this.name = "LostError"; this.lost = true; }
+}
+
 /** 가구 찾기 작업 결과: 아직이면 null, 끝났으면 결과, 실패면 오류를 던진다. */
 async function pollJob(job) {
   const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 15000);
   try {
-    const res = await fetch(serverUrl() + "/api/furniture/" + job, { signal: ctrl.signal });
+    const res = await fetch(serverUrl() + "/api/furniture/" + job, { signal: ctrl.signal, headers: keyHeaders() });
     let body = null;
     try { body = await res.json(); } catch (e) { /* JSON 아님 */ }
     if (res.status === 202) return null;
@@ -161,3 +195,85 @@ export async function estimateFurniture(img, room, spaceType) {
 }
 
 function r3(x) { return Math.round(x * 1000) / 1000; }
+
+// ───── 사진 여러 장 → 3D → 배치도 (2026-12-08, 서버 scan3d/routes.py) ─────
+// 사진은 한 장씩 올린다: 임시 주소는 가끔 끊기고 긴 요청을 자르므로, 실패하면 그 장만 2초 뒤 다시(4번까지).
+
+async function scanFetch(path, init, tries) {
+  const n = tries || 4;
+  for (let k = 0; k < n; k++) {
+    try {
+      const opts = Object.assign({ cache: "no-store" }, init || {});
+      opts.headers = keyHeaders(opts.headers);
+      const r = await fetch(serverUrl() + path, opts);
+      if (r.ok) return r;
+      let body = null;
+      try { body = await r.json(); } catch (e) { /* JSON 아님 */ }
+      // 4xx는 다시 보내도 같다(429는 잠깐 뒤 다시). 5xx·게이트웨이 오류는 다시.
+      if (r.status < 500 && r.status !== 429) throw Object.assign(new Error((body && body.error) || `AI 서버 오류(${r.status})`), { final: true, status: r.status });
+      if (k === n - 1) throw new Error((body && body.error) || `AI 서버 오류(${r.status})`);
+    } catch (e) {
+      if (e.final) throw e;
+      if (k === n - 1) throw (e instanceof TypeError ? (SAME_ORIGIN ? new LostError() : new Error(`AI 서버(${serverUrl()})에 연결할 수 없어요.`)) : e);
+    }
+    await new Promise((s) => setTimeout(s, 2000));
+  }
+  throw new LostError();
+}
+
+const jsonInit = (method, body) => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+
+/** 새 작업 → 작업 번호. */
+export async function scanNew(spaceType) {
+  return (await (await scanFetch("/api/scan", jsonInit("POST", { space: spaceType || "" }))).json()).job;
+}
+
+/** i번째 사진(JPEG Blob)을 올린다 → 서버에 올라온 장수. */
+export async function scanPhoto(job, i, blob) {
+  const r = await scanFetch(`/api/scan/${encodeURIComponent(job)}/photo/${i}`, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: blob });
+  return (await r.json()).n;
+}
+
+/** 찍는 도중 확인(지금까지 사진으로 안 찍힌 벽·다음 자리). 결과는 scanStatus(job).check로 온다. */
+export async function scanCheck(job, heightCm) {
+  await scanFetch(`/api/scan/${encodeURIComponent(job)}/check`, jsonInit("POST", { height: heightCm }));
+}
+
+/** 최종 처리 시작. */
+export async function scanStart(job, heightCm) {
+  await scanFetch(`/api/scan/${encodeURIComponent(job)}/start`, jsonInit("POST", { height: heightCm }));
+}
+
+/** 작업 상태 { stage, n, done, started, error, notice, check, result }. */
+export async function scanStatus(job, tries) {
+  return (await scanFetch(`/api/scan/${encodeURIComponent(job)}`, {}, tries || 2)).json();
+}
+
+/** 점 구름(uint32 개수 + float32 xyz + uint8 rgb) → ArrayBuffer. */
+export async function scanPoints(job) {
+  return (await scanFetch(`/api/scan/${encodeURIComponent(job)}/points.bin`, {}, 3)).arrayBuffer();
+}
+
+/** PC에 보관된 작업 파일(없으면 null). */
+export async function projectGet() {
+  try {
+    const r = await scanFetch("/api/project", {}, 1);
+    return r.status === 204 ? null : await r.json();
+  } catch (e) { return null; }
+}
+
+/** 작업 파일을 PC에도 보관한다(실패해도 조용히 — 브라우저 저장은 따로 된다). */
+export async function projectPut(text) {
+  try {
+    await scanFetch("/api/project", { method: "PUT", headers: { "Content-Type": "application/json" }, body: text }, 2);
+    return true;
+  } catch (e) { return false; }
+}
+
+/** 점 구름 ArrayBuffer → { n, xyz: Float32Array, rgb: Uint8Array }. 형식이 틀리면 null. */
+export function parsePoints(buf) {
+  if (!buf || buf.byteLength < 4) return null;
+  const n = new DataView(buf).getUint32(0, true);
+  if (buf.byteLength < 4 + n * 15) return null;
+  return { n, xyz: new Float32Array(buf.slice(4, 4 + n * 12)), rgb: new Uint8Array(buf, 4 + n * 12, n * 3) };
+}

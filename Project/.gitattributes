@@ -1,0 +1,4 @@
+# Created: 2026-12-08
+# 배치 파일은 CRLF여야 cmd가 goto 이름표를 제대로 찾는다(GitHub 'Download ZIP'에도 적용됨)
+*.bat text eol=crlf
+*.sh text eol=lf

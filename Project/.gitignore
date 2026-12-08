@@ -1,0 +1,4 @@
+# Created: 2026-12-08
+# tools/·tests/ 파이썬을 돌리면 생기는 캐시(server/는 server/.gitignore가 따로 막는다)
+__pycache__/
+*.py[cod]

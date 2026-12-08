@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<!-- Created: 2026-12-08
+     방로그 스캔 '결과 한눈에' 페이지(GitHub Pages: /Project/docs/demo/).
+     왜 따로 두나: README는 길어서 영상·단계 화면·정확도를 한 화면에서 보기 어렵다. 그림·숫자는 tools/scan_report.py가 만든 것만 쓴다. -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>방로그 스캔 — 사용 방법과 결과 한눈에</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface: #ffffff; --plane: #f9f9f9; --ink: #191919; --ink2: #666666;
+    --grid: #e7e7e7; --ring: rgba(11,11,11,0.10); --accent: #257de0; --accent-soft: #cce3fd;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { color-scheme: dark; --surface: #191919; --plane: #0b0b0b; --ink: #efefef; --ink2: #9c9c9c;
+      --grid: #303030; --ring: rgba(255,255,255,0.10); --accent: #338ced; --accent-soft: #1757ac; }
+    /* 결과 그림은 흰 바탕 PNG라 어두운 화면에서는 흰 카드로 감싼다 */
+    figure.chart img { background: #fff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--plane); color: var(--ink);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 28px; line-height: 1.3; margin: 0 0 6px; }
+  h2 { font-size: 20px; margin: 48px 0 12px; }
+  p.lead { color: var(--ink2); margin: 0 0 20px; }
+  a { color: var(--accent); }
+  .card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 16px; }
+  video { width: 100%; border-radius: 10px; display: block; background: #000; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .tile .v { font-size: 34px; font-weight: 650; line-height: 1.1; }
+  .tile .k { color: var(--ink2); font-size: 14px; margin-top: 4px; }
+  ol.run { padding-left: 22px; margin: 0; }
+  ol.run li { margin: 6px 0; }
+  code { background: var(--accent-soft); color: var(--ink); padding: 1px 6px; border-radius: 4px; font-size: 0.92em; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+  .steps figure { margin: 0; }
+  .steps img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; border-radius: 8px; border: 1px solid var(--ring); display: block; }
+  .steps figcaption { font-size: 14px; margin-top: 6px; }
+  .steps figcaption b { color: var(--accent); margin-right: 4px; }
+  figure.chart { margin: 0 0 16px; }
+  figure.chart img { width: 100%; border-radius: 8px; display: block; }
+  figure.chart figcaption { color: var(--ink2); font-size: 13px; margin-top: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--grid); }
+  th { color: var(--ink2); font-weight: 600; }
+  .wrap { overflow-x: auto; }
+  ul.limits li { margin: 4px 0; }
+  footer { color: var(--ink2); font-size: 13px; margin-top: 48px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>방로그 스캔 — 휴대폰 사진으로 배치도·촬영 자리·3D</h1>
+  <p class="lead">휴대폰을 가로로 들고 안내대로 사진 12~16장을 찍으면 PC가 방을 3D로 세워 배치도와 가구를 뽑고, 빠짐없이 찍을 자리(핀)를 알려 줍니다.
+    <a href="https://github.com/wonsang03/ai-practice-assignments/tree/main/Project">저장소·README</a> · <a href="../../web/">설치 없이 둘러보기</a></p>
+
+  <div class="card">
+    <video src="demo.mp4" controls muted playsinline loop poster="steps/05-배치도.png"></video>
+  </div>
+  <p class="lead" style="margin-top:8px">합성 원룸 사진 14장을 가짜 카메라로 넣은 실제 앱 화면입니다. 기다리는 구간은 12배 빨리 감았습니다.</p>
+
+  <h2>결과 한눈에</h2>
+  <div class="tiles">
+    <div class="card tile"><div class="v">0.76</div><div class="k">실제 방 14세트 방 윤곽 IoU 평균<br>(ARKitScenes, 1 = 완전히 겹침)</div></div>
+    <div class="card tile"><div class="v">0.87</div><div class="k">합성 방 14세트 방 윤곽 IoU 평균<br>(일반·광각·모서리·빈 벽 변형)</div></div>
+    <div class="card tile"><div class="v">43%</div><div class="k">실제 방에서 찾은 가구<br>(합성 방은 89%)</div></div>
+    <div class="card tile"><div class="v">52초</div><div class="k">사진 14~16장 처리 시간 중앙값<br>(RTX 8 GB)</div></div>
+  </div>
+
+  <h2>정답과 겹쳐 보기</h2>
+  <figure class="chart card">
+    <img src="results_plans.png" alt="정답 방 윤곽(회색 점선)·정답 가구(회색)와 앱이 뽑은 윤곽(파랑)·가구(주황)를 겹친 그림 8개">
+    <figcaption>회색 점선 = 정답 윤곽, 회색 칸 = 정답 가구, 파랑 = 앱이 뽑은 윤곽, 주황 = 앱이 뽑은 가구, 점 = 사진 찍은 자리. 실제 방 정답은 ARKitScenes 3D 메시에서 뽑은 근사치입니다.</figcaption>
+  </figure>
+  <figure class="chart card">
+    <img src="results_iou.png" alt="무리별 세트 IoU 점 그림과 평균 막대">
+    <figcaption>점 하나가 사진 세트 하나입니다. 0.5× 광각은 일반 렌즈보다 덜 맞습니다.</figcaption>
+  </figure>
+  <div class="card wrap">
+    <table>
+    <thead><tr><th>무리</th><th>세트</th><th>방 윤곽 IoU 평균 (최저~최고)</th><th>가구 찾음</th><th>헛것(세트당)</th><th>처리 시간(초, 중앙값)</th></tr></thead>
+    <tbody>
+    <tr><td>합성 · 일반 렌즈</td><td>10</td><td><b>0.92</b> (0.84~0.98)</td><td>75/80 (94%)</td><td>0.7</td><td>53</td></tr>
+    <tr><td>합성 · 0.5× 광각</td><td>4</td><td><b>0.73</b> (0.60~0.78)</td><td>23/30 (77%)</td><td>3.8</td><td>58</td></tr>
+    <tr><td>실제 방 · 고르게 뽑은 15장</td><td>7</td><td><b>0.82</b> (0.69~0.89)</td><td>21/48 (44%)</td><td>3.7</td><td>43</td></tr>
+    <tr><td>실제 방 · 안내식으로 고른 15장</td><td>7</td><td><b>0.71</b> (0.37~0.90)</td><td>20/48 (42%)</td><td>5.7</td><td>45</td></tr>
+    </tbody>
+    </table>
+  </div>
+
+  <h2>사용 방법</h2>
+  <div class="steps">
+    <figure><img src="steps/01-공간-카드.png" alt="" loading="lazy"><figcaption><b>1</b>공간을 고르고 '안내 따라 찍기'</figcaption></figure>
+    <figure><img src="steps/02-찍기-안내.png" alt="" loading="lazy"><figcaption><b>2</b>휴대폰을 가로로, 화면의 다음 자리 안내대로 찍기</figcaption></figure>
+    <figure><img src="steps/03-확인-지도.png" alt="" loading="lazy"><figcaption><b>3</b>6장째부터 PC가 확인 — 빨간 벽은 아직 안 찍힘, ★은 다음 자리</figcaption></figure>
+    <figure><img src="steps/04-만드는-중.png" alt="" loading="lazy"><figcaption><b>4</b>다 찍으면 PC가 3D를 만듦(약 1분)</figcaption></figure>
+    <figure><img src="steps/05-배치도.png" alt="" loading="lazy"><figcaption><b>5</b>배치도·가구가 나옴. 끌어서 고칠 수 있음</figcaption></figure>
+    <figure><img src="steps/06-핀.png" alt="" loading="lazy"><figcaption><b>6</b>빠짐없이 담기는 촬영 자리(핀)</figcaption></figure>
+    <figure><img src="steps/07-핀-미리보기.png" alt="" loading="lazy"><figcaption><b>7</b>핀을 누르면 그 자리에서 찍힐 모습</figcaption></figure>
+    <figure><img src="steps/08-3D.png" alt="" loading="lazy"><figcaption><b>8</b>3D — 실제 사진의 점 구름 위에 가구 상자</figcaption></figure>
+    <figure><img src="steps/09-3D-핀-시점.png" alt="" loading="lazy"><figcaption><b>9</b>3D에서 핀 시점으로 보기</figcaption></figure>
+  </div>
+
+  <h2>내 PC에서 켜기 (Windows)</h2>
+  <div class="card">
+    <ol class="run">
+      <li>저장소를 내려받습니다(GitHub <b>Code → Download ZIP</b> 후 압축 풀기).</li>
+      <li><code>Project/start.bat</code>을 더블 클릭합니다. 처음 한 번은 필요한 것을 알아서 설치합니다(약 10 GB).</li>
+      <li>PC 화면의 QR을 휴대폰으로 찍으면 앱이 열립니다. PC에서는 <code>http://127.0.0.1:5005</code>.</li>
+    </ol>
+  </div>
+
+  <h2>한계</h2>
+  <ul class="limits">
+    <li>NVIDIA GPU가 있는 PC가 필요합니다(CPU로도 돌지만 훨씬 느리고, 아직 재 보지 않았습니다).</li>
+    <li>실제 방에서는 가구를 절반이 안 되게 찾습니다. 낮은 물건·벽에 붙은 얇은 물건을 잘 놓칩니다. 문·창은 직접 넣어야 합니다.</li>
+    <li>축척은 키로 어림한 휴대폰 높이(키 × 0.87)에 달려 있습니다.</li>
+  </ul>
+
+  <footer>인공지능활용실습 프로젝트 · 3D: VGGT-1B(Meta) · 가구 모양: SAM2.1(Meta) · 이름: BAZE 비전 모델 · 실제 방 검증 데이터: ARKitScenes(Apple, 사진은 올리지 않음)</footer>
+</main>
+</body>
+</html>

@@ -13,3 +13,11 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+
+# 사진 여러 장 3D(VGGT) 가상환경 — start.bat(setup_3d.py)이 CUDA PyTorch·VGGT·SAM2 코드·가중치(약 10GB)를 여기에 받는다
+.venv3d/
+
+# 2026-12-08 사진 여러 장 작업(실제 집 사진·점 구름·PC 보관 작업 파일), 접속 열쇠, 서버 기록
+scan_jobs/
+.banglog_key
+serve.log

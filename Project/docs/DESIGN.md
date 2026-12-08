@@ -15,6 +15,16 @@
 
 AI 서버가 없어도 ①③④⑤는 브라우저만으로 동작한다(직접 모서리를 찍는 방식).
 
+2026-12-08 추가 — **사진 여러 장**(실제 기숙사·랩실에서 360° 짜깁기가 무너져서 들인 길, 설계 `docs/superpowers/specs/2026-12-08-multiview-scan-design.md`):
+
+```
+①' 가로 사진 8~16장(앱 안 '안내 따라 찍기' 또는 사진첩) → PC 서버(start.bat)의 VGGT-1B가 한 3D 좌표계에 올림
+②' 3D 점 → 바닥·벽 → 방 윤곽 + 가구 덩어리(위치·크기) → BAZE 비전 + SAM2가 덩어리마다 종류 이름 투표
+③' 도면만으로 보정(파노라마 없음) → ④ 핀 → ⑤ 3D(점 구름을 함께 그림)
+```
+
+이 길은 PC 서버가 꼭 있어야 한다(GPU 권장). 결과는 같은 방 데이터(4장)라서 핀·3D·집 전체는 그대로 쓴다.
+
 ## 2. 파노라마 좌표
 
 - 파노라마는 등장방형(equirectangular), 가로 W = 세로 H × 2.
@@ -95,6 +105,11 @@ AI 서버가 없어도 ①③④⑤는 브라우저만으로 동작한다(직접
   - 종류 `seeThrough`(샤워부스): 시선을 가리지 않는다.
   - 문·창 `to`: 이 문·창 너머 공간의 id, 또는 `"outside"`(현관문·바깥 창). 집 전체 배치도가 이 연결로 공간을 맞댄다(9장).
   - 방 검사의 최소 넓이는 0.5 ㎡(작은 화장실·현관).
+- 2026-12-08 사진 여러 장으로 만든 방(`server/scan3d/convert.py to_room`):
+  - `pano`는 `{ "source": "photos" }`(파노라마 없음). 방 좌표 원점 = 윤곽 안에서 벽에서 가장 먼 '사진 찍은 자리', `camera.height` = 그 사진의 높이.
+  - 도면 방향: 처음 3장(문 앞) → 다음 3장(반대쪽 끝) 방향이 +y가 되게 돌린 뒤 90° 단위로 맞춘다(문이 아래, 벽은 축과 나란히).
+  - 가구 `ai: "scan"`(3D 덩어리에서 온 추정), `id`는 `s1, s2…`. 축과 나란한 가구는 가장 가까운 벽 쪽이 로컬 +y가 되게 돌린다. 문·창은 찾지 않는다(`openings: []`, 직접 넣음).
+  - AI가 이름을 못 붙인(`other`) 덩어리 중 천장까지 닿거나(벽 조각), 25 cm보다 낮거나, 0.08 ㎡보다 작은 것은 뺀다.
 
 ## 5. 핀(촬영 자리) 형식
 
@@ -146,7 +161,7 @@ AI 서버가 없어도 ①③④⑤는 브라우저만으로 동작한다(직접
 
 | 메서드 | 경로 | 요청 | 응답 |
 | --- | --- | --- | --- |
-| GET | `/api/health` | – | `{ "ok": true, "layout": true, "furniture": true }` (각 기능을 쓸 수 있는지) |
+| GET | `/api/health` | – | `{ "ok": true, "layout": true, "furniture": true, "scan": true, "scanDevice": "cuda" }` (각 기능을 쓸 수 있는지, 못 쓰면 `messages`에 할 일) |
 | POST | `/api/layout` | multipart `image`(등장방형), 선택 `cuboid=1` | `{ "corners": [{ "u": 0.12, "vFloor": 0.71, "vCeil": 0.31 }], "model": "horizonnet-zind", "ms": 820 }` — u 오름차순 |
 | POST | `/api/furniture` | multipart `image`, 선택 `space`(공간 종류: room·bathroom·entrance…) | `{ "items": [{ "type": "bed", "label": "침대", "u0": 0.55, "u1": 0.72, "confidence": "high" }], "openings": [{ "type": "door", "u0": 0.9, "u1": 0.98 }], "model": "google/gemma-4-31B-it" }` |
 
@@ -156,6 +171,27 @@ AI 서버가 없어도 ①③④⑤는 브라우저만으로 동작한다(직접
 - CORS 허용: `http://localhost:*`, `http://127.0.0.1:*`, `https://wonsang03.github.io`.
 - 공개 배포(Hugging Face Space, 2026-12-01)에서만 켜는 환경 변수: `REQUIRE_ORIGIN=1`(허용된 Origin이 없는 POST는 403), `RATE_LIMIT_PER_IP=N`(IP당 10분에 N번, 넘으면 429), `FURNITURE_DAILY_CAP=N`(하루 가구 찾기 N번, 넘으면 429). 웹앱은 Pages에서 `CLOUD_SERVER` 또는 `?ai=<주소>`로 서버를 고른다.
 - BAZE 키는 `Project/server/.env`의 `BAZE_API_KEY`(git 제외). 응답·로그에 키를 넣지 않는다.
+
+### 7-1. 사진 여러 장 API (2026-12-08, `server/scan3d/routes.py`)
+
+| 메서드 | 경로 | 요청 | 응답 |
+| --- | --- | --- | --- |
+| POST | `/api/scan` | `{ "space": "room" }` | `201 { "job": "<16자>" }` |
+| POST | `/api/scan/<job>/photo/<i>` | 본문 = JPEG 한 장(가로, 8 MB 이하), i = 0~15 | `{ "n": 올라온 장수 }` · 세로·JPEG 아님 400, 처리 시작 뒤 409 |
+| POST | `/api/scan/<job>/check` | `{ "height": 170 }`(키 cm) | `202` — 찍는 도중 확인(4장 이상). 확인 중에 사진이 더 오면 끝난 뒤 한 번 더 |
+| POST | `/api/scan/<job>/start` | `{ "height": 170 }` | `202` — 최종 처리(8장 이상) |
+| GET | `/api/scan/<job>` | – | `{ id, stage, n, done, started, error, notice, secs, space, check, result }` |
+| GET | `/api/scan/<job>/points.bin` | – | 점 구름: uint32 개수 + float32 xyz(방 좌표, 천장 뺌) + uint8 rgb, 최대 6만 점 |
+| GET/PUT | `/api/project` | PUT 본문 = 작업 파일 v2(64 MB 이하) | GET: 작업 파일, 없으면 204 |
+
+- `check`(확인 결과): `{ state: "queued|running|done", n, ok, msg, cov(벽이 찍힌 비율), walls: [{ a, b, len, seen: [0/1 …10 cm마다] }], suggest: { stand, look, run } | null, cams, poly, objs }` — 모두 방 좌표.
+- `result`: `{ room(4장), photos: [{ index, x, y, height }], quality: { cov, walls, warnings }, engine: "vggt-1b", pointsVersion }`.
+- 카메라 높이 = 키 × 0.87(얼굴 앞에서 화면을 보며 찍음, 170 cm → 1.48 m). 360° 촬영의 0.84와 다르다.
+- GPU 작업은 일꾼 하나가 차례로(8 GB GPU에서 VGGT 둘은 메모리가 넘침). 한 공간 16장까지(넘으면 GPU 메모리가 넘쳐 10배 느려짐).
+- 작업은 `server/scan_jobs/<job>/`(git 제외 — 실제 집 사진)에 남고 3일 뒤 지운다. 서버를 다시 켜도 같은 작업 번호로 이어진다.
+- 웹앱도 같은 서버가 내준다: `GET /`은 `web/index.html`에 `window.BANGLOG_SERVER = location.origin`을 넣어 주고(앱이 같은 주소의 `/api`를 씀), 나머지 경로는 `web/` 파일. `/api/`로 시작하는 주소는 웹 파일로 가지 않는다.
+- 접속 열쇠: `serve.py`가 `BANGLOG_KEY`(`server/.banglog_key`, git 제외)를 정해 QR 주소에 `?k=`로 넣는다. 앱은 열쇠를 localStorage에 두고 `X-Scan-Key` 머리글로 보낸다.
+  이 PC(`Host`가 127.0.0.1·localhost)가 아닌 곳에서 온 `/api/` POST·PUT과 `/api/scan`·`/api/project` GET은 열쇠가 맞아야 한다(틀리면 403). `/api/health`는 열쇠 없이.
 
 ## 8. 테스트용 합성 데이터
 
@@ -171,6 +207,9 @@ AI 서버가 없어도 ①③④⑤는 브라우저만으로 동작한다(직접
   `bathroom`(화장실) `balcony`(베란다) `entrance`(현관) `utility`(다용도실) `other`(기타). 좁은 공간(화장실·현관·다용도실·베란다)은 촬영 줄·핀 계산이 다르다.
 - 작업 파일 v2: `{ "app": "banglog-scan", "version": 2, "userHeight": 180, "spaces": [{ "id", "type", "name", "room", "panoSource", "pano" }], "currentSpace" }`.
   안 찍은 공간은 `room`·`pano`가 null. v1(방 하나)은 열 때 공간 하나로 바꾼다(`spaces.js migrateProject`). 예시 집(`web/samples/home_a.json`)은 `pano`가 파일 이름.
+- 2026-12-08 사진 여러 장 공간은 `"capture": "photos"`와 함께 `scan`(`{ job, state: "capturing|processing|done|failed", n, stage, error, camH0 }`),
+  `photos`(찍은 자리, 7-1의 `result.photos`), `points`(점 구름 data URL — PC에 보관하는 사본에는 넣지 않고 작업 번호로 다시 받음)를 갖는다.
+  `camH0`는 처리 직후 카메라 높이: 사용자가 '휴대폰 높이'를 고치면 3D 점 구름도 같은 비율로 키운다. 다른 공간은 이 키들을 버린다.
 - 집 전체 배치도(`home-layout.js placeSpaces`): 시작 공간(현관 → 바깥 문이 있는 공간 → 첫 공간)을 원점에 두고, 이어진 문·창(`to`)을 맞대어
   (B의 안쪽 법선 = A의 바깥 법선, 문 가운데 사이 벽 두께 0.15 m) 공간을 놓은 뒤 바깥 문이 아래를 향하게 돌린다. 공간 좌표 → 집 좌표는
   `R(rot)·p + (tx, ty)`(rot은 위에서 보면 시계 방향). 연결이 없거나 짝을 못 찾은 공간은 옆에 따로 둔다. 치수·넓이는 그리지 않는다.

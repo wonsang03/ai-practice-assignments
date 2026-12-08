@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Created: 2026-11-27 | 방로그 스캔: 360° 파노라마 → 방 도면·가구 → 촬영 핀 → 3D -->
+<!-- Created: 2026-11-27 | 방로그 스캔: 360° 파노라마 또는 사진 여러 장(2026-12-08) → 방 도면·가구 → 촬영 핀 → 3D -->
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
@@ -38,6 +38,7 @@
     <button type="button" data-action="export">작업 파일로 저장 (.json)</button>
     <label class="menu__file">작업 파일 불러오기<input id="file-project" type="file" accept=".json,application/json"></label>
     <button type="button" data-action="export-room">방 데이터만 저장 (방로그 형식)</button>
+    <button type="button" data-action="open-pc" data-server-only hidden>PC에 보관된 작업 열기</button>
     <button type="button" data-action="reset" class="danger">처음부터 다시</button>
   </div>
 
@@ -49,7 +50,7 @@
         <div class="hero">
           <p class="eyebrow">찍기 전에 공간부터</p>
           <h2>이 집에 있는 공간을<br>먼저 골라 주세요</h2>
-          <p class="muted">공간마다 가운데에서 360°로 한 번씩 찍으면, 공간마다 찍기 좋은 자리(핀)를 계산하고 위에서 본 집 전체 배치도를 보여 줘요.</p>
+          <p class="muted">공간마다 사진 여러 장(또는 360°)으로 한 번씩 찍으면, 위에서 본 배치도와 3D를 만들고 찍기 좋은 자리(핀)를 계산해 집 전체 배치도로 이어 줘요.</p>
         </div>
         <div id="space-picker" class="space-picker" role="group" aria-label="공간 고르기"></div>
         <p class="hint">부엌·현관이 방과 붙어 있으면(원룸) 따로 고르지 않아도 돼요. 방 안에서 함께 찍어요.</p>
@@ -62,7 +63,7 @@
         <div class="hero">
           <p class="eyebrow" id="cap-space-eyebrow">가운데에서 제자리 두 바퀴</p>
           <h2 id="cap-space-title">방 찍기</h2>
-          <p class="muted">이 공간 가운데에 서서 360°로 찍으면 모서리와 가구를 찾아 맞추고, 빠짐없이 담기는 촬영 자리(핀)를 계산해요.</p>
+          <p class="muted">벽을 따라 사진 여러 장을 찍으면 PC가 3D로 방을 세워 배치도·가구를 만들고, 빠짐없이 담기는 촬영 자리(핀)를 계산해요. 360°로 찍어도 돼요.</p>
           <div class="space-actions">
             <button type="button" class="btn small" data-action="rename-space">이름 바꾸기</button>
             <button type="button" class="btn small" data-action="remove-space">이 공간 지우기</button>
@@ -79,8 +80,22 @@
         <p class="hint">휴대폰을 든 높이(<span id="phone-height">1.43</span> m)를 키로 어림해서 도면의 실제 크기를 정해요.</p>
       </div>
 
+      <!-- 사진 여러 장(2026-12-08): 찍던 사진 이어 하기·처리 진행·실패 안내 -->
+      <div id="scan-box" class="scan-box" role="status" aria-live="polite" hidden></div>
+
       <div class="cards">
-        <button type="button" class="card card--primary" data-action="capture" data-space-only>
+        <button type="button" class="card card--primary" data-action="scan" data-space-only data-scan-only>
+          <span class="card__icon"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="10" rx="1.5"/><path d="M15.5 9.5l5-2.5v10l-5-2.5"/><path d="M6 19h9"/></svg></span>
+          <span class="card__title">사진 여러 장으로 찍기 <em class="card__badge">추천</em></span>
+          <span class="card__desc">휴대폰을 가로로 들고 화면 안내를 따라 12~16장. 6장째부터 PC가 3D로 확인해서 안 찍힌 벽과 다음에 설 자리를 알려 줘요. 가구로 꽉 찬 좁은 방도 돼요.</span>
+        </button>
+        <label class="card" data-space-only data-scan-only>
+          <span class="card__icon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="13" height="10" rx="1.5"/><rect x="8" y="9" width="13" height="10" rx="1.5"/></svg></span>
+          <span class="card__title">사진첩에서 여러 장 고르기</span>
+          <span class="card__desc">기본 카메라 앱으로 가로로 찍은 사진 8~16장(문 앞 3장, 반대쪽 끝 3장, 벽을 따라 옆과 절반씩 겹치게). 1× 사진이 가장 정확해요(0.5× 광각은 윤곽이 덜 맞아요).</span>
+          <input id="file-photos" type="file" accept="image/*" multiple class="visually-hidden">
+        </label>
+        <button type="button" class="card" data-action="capture" data-space-only>
           <span class="card__icon"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M21 3v6h-6"/><circle cx="12" cy="12" r="3"/></svg></span>
           <span class="card__title">앱으로 360° 찍기</span>
           <span class="card__desc">불을 켜고 이 공간 가운데에 서서, 주황 점을 따라 바닥 쪽 한 바퀴·천장 쪽 한 바퀴를 돌면 저절로 찍고 이어 붙여요. 휴대폰을 몸 가까이 두고 제자리에서 돌아 주세요.</span>
@@ -112,6 +127,7 @@
         </div>
         <button type="button" class="tool" data-action="undo" title="되돌리기 (Ctrl+Z)">되돌리기</button>
       </div>
+      <p id="photo-banner" class="photo-banner" hidden><b>사진 여러 장으로 만든 방이에요(추정).</b> 아래 도면에서 모서리·가구를 끌어 실제와 맞춰 주세요. 가구 이름은 AI 추정이라 누르면 종류를 바꿀 수 있어요. 문은 <b>가구·문·창 추가</b>로 넣어요.</p>
       <p id="fit-banner" class="fit-banner" hidden><b>아직 방 모양을 맞추지 않았어요.</b> 지금 사각형은 시작용이에요. 주황 점을 사진 속 바닥 모서리(벽과 바닥이 만나는 곳)로 끌어 주세요. 맞춰야 촬영 핀과 3D로 넘어갈 수 있어요.</p>
       <p id="ai-status" class="status" role="status" aria-live="polite"></p>
 
@@ -181,6 +197,7 @@
         <div id="view3d" class="view3d" aria-label="3D 방"></div>
         <div class="view-tools">
           <button type="button" class="btn small" data-action="view-reset">처음 시점</button>
+          <button type="button" class="btn small" data-action="view-points" aria-pressed="true" hidden>점 구름</button>
         </div>
         <div id="view-pinbar" class="view-pinbar" aria-label="핀 시점 보기"></div>
         <p id="view-caption" class="view-caption" aria-live="polite"></p>

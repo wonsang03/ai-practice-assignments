@@ -5,10 +5,13 @@
  * 편집기(pano-editor·plan-editor·view3d)는 이 값만 보므로 공간이 생겨도 그대로 쓴다. 공간을 바꿀 때 storeCurrent → syncCurrent.
  */
 const G = window.BLGeom, SP = window.BLSpaces;
+// 2026-12-08 사진 여러 장 공간: capture = "photos", scan = { job, state: "capturing"|"processing"|"done", n, camH0 },
+// points = 점 구름 Blob(서버 points.bin 그대로), photos = 찍은 자리 [{ x, y, height }]. 파노라마(panoBlob)는 없다.
+const SCAN_KEYS = ["capture", "scan", "points", "photos"];
 
 const listeners = new Map();
 export const state = {
-  spaces: [],          // [{ id, type, name, room, panoBlob, panoSource, pins, sampleTruth }]
+  spaces: [],          // [{ id, type, name, room, panoBlob, panoSource, pins, sampleTruth, capture, scan, points, photos }]
   currentSpace: null,
   userHeight: null,    // cm (작업 파일에 함께 저장)
   room: null,          // 지금 공간의 banglog-room v1
@@ -93,7 +96,41 @@ function ensureSpaces() {
 }
 
 function blankSpace(s) {
-  return { id: s.id, type: s.type, name: s.name, room: s.room || null, panoBlob: s.panoBlob || null, panoSource: s.panoSource || null, pins: null, sampleTruth: s.sampleTruth || null };
+  const out = { id: s.id, type: s.type, name: s.name, room: s.room || null, panoBlob: s.panoBlob || null, panoSource: s.panoSource || null, pins: null, sampleTruth: s.sampleTruth || null };
+  SCAN_KEYS.forEach((k) => { if (s[k] != null) out[k] = s[k]; });
+  return out;
+}
+
+/** 사진 여러 장으로 만든(또는 만드는 중인) 공간인지. 파노라마가 없어도 방이 있으면 '찍은' 공간이다. */
+export function isPhotoSpace(s) {
+  return !!(s && s.capture === "photos");
+}
+
+/** 지금 공간을 사진 여러 장 공간으로 표시하고 작업 상태를 바꾼다(파노라마는 비운다). */
+export function setScan(patch) {
+  const s = currentSpace();
+  if (!s) return null;
+  s.capture = "photos";
+  s.scan = Object.assign({}, s.scan || {}, patch || {});
+  emit("spaces", {});
+  scheduleSave();
+  return s;
+}
+
+/** 사진 여러 장 결과를 지금 공간에 넣는다: 방 데이터·찍은 자리·점 구름. */
+export function setScanResult(room, photos, pointsBlob) {
+  const s = currentSpace();
+  if (!s) return;
+  if (state.pano && state.pano.src.startsWith("blob:")) URL.revokeObjectURL(state.pano.src);
+  Object.assign(state, { pano: null, panoBlob: null, panoSource: null, sampleTruth: null, selection: null });
+  s.capture = "photos";
+  s.photos = photos || [];
+  s.points = pointsBlob || null;
+  s.scan = Object.assign({}, s.scan || {}, { state: "done", camH0: room.camera.height });
+  state.room = room;
+  clearHistory();
+  roomChanged({ fresh: true, source: "scan" });
+  emit("pano", { source: "photos" });
 }
 
 /** 공간 목록을 통째로 바꾼다(처음 화면의 '시작', 불러오기). 지금 공간은 비워 두므로 뒤이어 switchSpace를 부른다. */
@@ -173,8 +210,8 @@ export function renameSpace(id, name) {
 
 /** 공간마다 상태(empty / fitting / done). 지금 공간은 state 값으로 본다. */
 export function statusOf(space) {
-  if (space.id === state.currentSpace) return SP.spaceStatus({ room: state.room }, !!state.pano);
-  return SP.spaceStatus(space, !!space.panoBlob);
+  if (space.id === state.currentSpace) return SP.spaceStatus({ room: state.room }, !!state.pano || isPhotoSpace(space));
+  return SP.spaceStatus(space, !!space.panoBlob || isPhotoSpace(space));
 }
 
 // ───── 파노라마 ─────
@@ -203,6 +240,9 @@ export async function setPano(blob, source) {
   state.pano = img;
   state.panoBlob = blob;
   state.panoSource = source;
+  // 360° 사진을 넣으면 사진 여러 장 결과는 버린다(한 공간 = 한 가지 촬영 방법)
+  const cur = currentSpace();
+  if (cur) SCAN_KEYS.forEach((k) => { delete cur[k]; });
   storeCurrent();
   emit("pano", { source });
   scheduleSave();
@@ -242,13 +282,30 @@ function scheduleSave() {
   saveTimer = setTimeout(saveNow, 400);
 }
 
+// PC에도 보관(2026-12-08): 앱을 AI 서버가 내준 경우(휴대폰 → 임시 주소)에만. 주소가 바뀌면 브라우저 저장이 안 보이므로.
+// 사진·점 구름처럼 큰 것은 빼거나(점 구름은 서버 작업에서 다시 받음) 한 번만 바꿔 둔다. 3초 모아서 보낸다.
+let remoteSaver = null, remoteTimer = null;
+export function setRemoteSaver(fn) { remoteSaver = fn; }
+function scheduleRemote() {
+  if (!remoteSaver) return;
+  clearTimeout(remoteTimer);
+  remoteTimer = setTimeout(async () => {
+    try { remoteSaver(JSON.stringify(await exportProject({ points: false }))); } catch (e) { /* 다음 저장 때 다시 */ }
+  }, 3000);
+}
+
 export async function saveNow() {
   storeCurrent();
   if (!state.spaces.length) return;
+  scheduleRemote();
   try {
     await idb("readwrite", (st) => st.put({
       version: 2, currentSpace: state.currentSpace, userHeight: state.userHeight,
-      spaces: state.spaces.map((s) => ({ id: s.id, type: s.type, name: s.name, room: s.room, panoBlob: s.panoBlob, panoSource: s.panoSource, sampleTruth: s.sampleTruth })),
+      spaces: state.spaces.map((s) => {
+        const o = { id: s.id, type: s.type, name: s.name, room: s.room, panoBlob: s.panoBlob, panoSource: s.panoSource, sampleTruth: s.sampleTruth };
+        SCAN_KEYS.forEach((k) => { if (s[k] != null) o[k] = s[k]; });
+        return o;
+      }),
       savedAt: new Date().toISOString()
     }, "current"));
   } catch (e) { /* 저장이 막힌 환경: 이번 접속 동안만 유지 */ }
@@ -281,15 +338,24 @@ export async function clearSaved() {
 }
 
 // ───── 파일로 내보내기·불러오기 ─────
+const dataUrlCache = new WeakMap();   // 같은 사진을 저장할 때마다 다시 바꾸지 않게
 function blobToDataUrl(blob) {
-  return new Promise((resolve) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.readAsDataURL(blob); });
+  if (dataUrlCache.has(blob)) return Promise.resolve(dataUrlCache.get(blob));
+  return new Promise((resolve) => { const r = new FileReader(); r.onload = () => { dataUrlCache.set(blob, r.result); resolve(r.result); }; r.readAsDataURL(blob); });
 }
 
-export async function exportProject() {
+/** 작업 파일 v2. opts.points === false면 점 구름은 빼고(서버 작업 번호로 다시 받을 수 있음) 내보낸다. */
+export async function exportProject(opts) {
   storeCurrent();
+  const withPoints = !(opts && opts.points === false);
   const spaces = [];
   for (const s of state.spaces) {
-    spaces.push({ id: s.id, type: s.type, name: s.name, room: s.room, panoSource: s.panoSource, pano: s.panoBlob ? await blobToDataUrl(s.panoBlob) : null });
+    const o = { id: s.id, type: s.type, name: s.name, room: s.room, panoSource: s.panoSource, pano: s.panoBlob ? await blobToDataUrl(s.panoBlob) : null };
+    if (s.capture) o.capture = s.capture;
+    if (s.scan) o.scan = s.scan;
+    if (s.photos) o.photos = s.photos;
+    if (withPoints && s.points) o.points = await blobToDataUrl(s.points);
+    spaces.push(o);
   }
   return { app: "banglog-scan", version: 2, exportedAt: new Date().toISOString(), userHeight: state.userHeight, spaces, currentSpace: state.currentSpace };
 }
@@ -299,12 +365,20 @@ export async function importProject(data, base) {
   const v2 = SP.migrateProject(data);
   const spaces = [];
   for (const s of v2.spaces) {
-    let blob = null;
+    let blob = null, points = null;
     if (s.pano) {
       const url = s.pano.startsWith("data:") || !base ? s.pano : new URL(s.pano, base).href;
       blob = await (await fetch(url)).blob();
     }
-    spaces.push({ id: s.id, type: s.type, name: s.name, room: s.room, panoBlob: blob, panoSource: blob ? (s.panoSource || "upload") : null });
+    if (s.points) {
+      try { points = await (await fetch(s.points.startsWith("data:") || !base ? s.points : new URL(s.points, base).href)).blob(); } catch (e) { points = null; }
+    }
+    const o = { id: s.id, type: s.type, name: s.name, room: s.room, panoBlob: blob, panoSource: blob ? (s.panoSource || "upload") : null };
+    if (s.capture) o.capture = s.capture;
+    if (s.scan) o.scan = s.scan;
+    if (s.photos) o.photos = s.photos;
+    if (points) o.points = points;
+    spaces.push(o);
   }
   setSpaces(spaces);
   if (v2.userHeight) state.userHeight = v2.userHeight;

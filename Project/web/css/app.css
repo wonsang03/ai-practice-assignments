@@ -298,3 +298,43 @@ main { max-width: 1180px; margin: 0 auto; padding: 18px 16px 72px; }
 .home-plan .space-note { font-size: 11px; fill: var(--accent); text-anchor: middle; pointer-events: none; }
 .home-plan .home-pin { cursor: pointer; }
 .home-list-title { margin: 18px 0 8px; font-size: 1.05rem; }
+
+/* ───── 사진 여러 장(2026-12-08): 처음 화면 상자·카드 표시, 방 맞추기 안내 ───── */
+.card__badge { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: #fff; font-size: .72rem; font-style: normal; font-weight: 800; vertical-align: 2px; }
+/* 서버(3D)가 없을 때도 누를 수는 있게 둔다: 누르면 무엇을 켜야 하는지 알려 준다 */
+.card.is-off { opacity: .55; box-shadow: none; }
+.card.is-off .card__badge { background: var(--muted); }
+.scan-box { margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: var(--accent-soft); border: 1px solid var(--accent); font-size: .93rem; max-width: 760px; }
+.scan-box.is-error { background: color-mix(in srgb, var(--bad) 10%, var(--panel)); border-color: var(--bad); }
+.scan-box .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.photo-banner { margin: 0 0 10px; padding: 10px 14px; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); font-size: .92rem; }
+.btn[aria-pressed="false"] { opacity: .6; }
+
+/* 찍기 화면: 영상은 1px로 숨기고(iOS는 display:none이면 멈춘다) 돌려 세운 그림을 캔버스에 그린다 */
+.scancap { position: fixed; inset: 0; z-index: 50; background: #000; color: #fff; overflow: hidden; font-size: 16px; }
+.scancap__video { position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; }
+.scancap__vwrap { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); overflow: hidden; }
+.scancap__pv { display: block; width: 100%; height: 100%; }
+.scancap__ghost { position: absolute; left: 0; top: 0; height: 100%; opacity: .45; pointer-events: none; border-right: 2px dashed #ffd54f; display: none; }
+.scancap__ghosttip { position: absolute; left: 6px; bottom: 6px; font-size: 12px; background: rgba(0,0,0,.55); padding: 2px 8px; border-radius: 6px; }
+.scancap__ghosttip:empty { display: none; }
+.scancap__step { position: absolute; left: 0; top: 0; right: 0; padding: max(8px, env(safe-area-inset-top)) 32% 8px 12px; background: rgba(0,0,0,.6); line-height: 1.35; font-weight: 600; }
+.scancap__step small { display: block; color: #ffd54f; font-size: 13px; font-weight: 500; margin-top: 2px; }
+.scancap__star { color: #ff9800; }
+.scancap__red { color: #ff5a4f; }
+.scancap__lost { color: #ff8a80; }
+.scancap__map { position: absolute; right: 6px; top: 6px; width: 27%; max-width: 240px; background: rgba(255,255,255,.93); border-radius: 10px; cursor: zoom-in; }
+.scancap__map:empty { display: none; }
+.scancap__map svg { display: block; width: 100%; max-height: 52vh; }
+.scancap__map.is-big { width: 60%; max-width: 560px; z-index: 2; cursor: zoom-out; }
+.scancap__map.is-big svg { max-height: 88vh; }
+.scancap__shutter { position: absolute; right: 14px; bottom: 58px; width: 72px; height: 72px; padding: 0; border-radius: 50%; border: 6px solid var(--accent); background: #fff; cursor: pointer; }
+.scancap__shutter:active { transform: scale(.94); background: #ddd; }
+.scancap__shutter:disabled { opacity: .4; }
+.scancap__count { position: absolute; right: 96px; bottom: 82px; font-weight: 800; font-variant-numeric: tabular-nums; text-shadow: 0 0 4px #000; }
+.scancap__btns { position: absolute; z-index: 4; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); display: flex; gap: 6px; }   /* '가로로 돌려 주세요' 위에서도 닫을 수 있게 */
+.scancap__btns .btn { background: rgba(255,255,255,.92); color: #111; border-color: transparent; }
+.scancap__btns .btn--primary { background: var(--accent); color: #fff; }
+.scancap__rotate { position: absolute; inset: 0; z-index: 3; display: none; align-items: center; justify-content: center; padding: 24px; text-align: center; font-size: 20px; background: rgba(0,0,0,.85); }
+.scancap__rotate small { font-size: 14px; color: #ccc; }
+.scancap__flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .15s; }

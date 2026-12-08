@@ -22,7 +22,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 APP_URL = "https://wonsang03.github.io/ai-practice-assignments/Project/web/"
 LOCAL = "http://127.0.0.1:5005/api/health"
-URL_RE = re.compile(r"https://[a-z0-9.-]+\.(?:serveousercontent\.com|serveo\.net)")
+# 터널 주소만(안내 문구 속 console.serveo.net 같은 주소는 빼고)
+URL_RE = re.compile(r"https://[0-9a-f]{8,}-[0-9a-z-]+\.serveousercontent\.com")
 
 
 def server_up() -> bool:

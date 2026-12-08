@@ -69,10 +69,13 @@ class Base(unittest.TestCase):
 class HealthTest(Base):
     def test_all_ready(self):
         with mock.patch.object(layout, "availability", return_value=(True, None)), \
-                mock.patch.object(furniture, "load_config", return_value=furniture.Config(api_key=FAKE_KEY)):
+                mock.patch.object(furniture, "load_config", return_value=furniture.Config(api_key=FAKE_KEY)), \
+                mock.patch.object(server.scan3d, "availability", return_value=(True, "")), \
+                mock.patch.object(server.scan3d, "device", return_value="cuda"):
             res = self.client.get("/api/health")
         self.assertEqual(res.status_code, 200)
-        self.assertEqual(res.get_json(), {"ok": True, "layout": True, "furniture": True})
+        # 2026-12-08: 사진 여러 장 3D(scan)와 그 장치도 알려 준다
+        self.assertEqual(res.get_json(), {"ok": True, "layout": True, "furniture": True, "scan": True, "scanDevice": "cuda"})
         self.assertNotIn(FAKE_KEY, res.get_data(as_text=True))
 
     def test_nothing_ready_gives_next_steps(self):

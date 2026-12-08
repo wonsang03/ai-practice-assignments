@@ -1,12 +1,15 @@
-/* Created: 2026-11-27 (2026-12-01 공간 고르기·공간 줄 추가)
+/* Created: 2026-11-27 (2026-12-01 공간 고르기·공간 줄 추가, 2026-12-08 사진 여러 장 → 3D)
  * 방로그 스캔 화면 흐름: 0 공간 고르기 → 공간마다 1 촬영 → 2 방 맞추기 → 3 촬영 핀 → 4 3D.
+ * 촬영은 두 길: 사진 여러 장(추천, PC 서버의 3D 엔진) 또는 360° 한 바퀴(서버 없이도 됨).
  */
 import { state, on, emit, checkpoint, undo, roomChanged, select, setPano, loadSaved, clearSaved, clearHistory, exportProject, importProject, download, saveNow,
-  currentSpace, setSpaces, switchSpace, addSpace, removeSpace, renameSpace, statusOf, restoreSaved } from "./store.js";
+  currentSpace, setSpaces, switchSpace, addSpace, removeSpace, renameSpace, statusOf, restoreSaved,
+  isPhotoSpace, setScan, setScanResult, setRemoteSaver, spaceById } from "./store.js";
 import { PanoEditor } from "./pano-editor.js";
 import { PlanEditor, HomePlan } from "./plan-editor.js";
 import * as AI from "./ai.js";
 import { openCapture, RING_PROFILES } from "./capture.js";
+import { openScanCapture } from "./scan-capture.js";
 
 const G = window.BLGeom, P = window.BLPins, SP = window.BLSpaces, H = window.BLHome;
 const $ = (s, el) => (el || document).querySelector(s);
@@ -125,10 +128,10 @@ $("#space-add-menu").addEventListener("click", (e) => {
 });
 document.addEventListener("click", (e) => { if (!e.target.closest("#space-add-menu")) $("#space-add-menu").hidden = true; });
 
-/** 공간을 연다: 사진이 있으면 방 맞추기, 없으면 촬영 화면. */
+/** 공간을 연다: 찍은 방이 있으면 방 맞추기, 없으면 촬영 화면. */
 async function openSpace(id) {
   if (id !== state.currentSpace) await switchSpace(id);
-  if (state.pano && state.room) {
+  if (state.room && (state.pano || isPhotoSpace(currentSpace()))) {
     goStep("edit");
     pano.resetView();
     setAiAvailability(await AI.health());
@@ -144,12 +147,13 @@ function renderCaptureMode() {
   if (s) {
     $("#cap-space-title").textContent = `${s.name} 찍기`;
     const rings = RING_PROFILES[SP.profileOf(s.type)], n = rings.reduce((a, r) => a + r.count, 0);
-    $("#cap-space-eyebrow").textContent = `가운데에서 제자리 ${rings.length === 3 ? "세" : "두"} 바퀴 · ${n}장`;
+    $("#cap-space-eyebrow").textContent = `사진 12~16장(추천) · 또는 가운데에서 제자리 ${rings.length === 3 ? "세" : "두"} 바퀴 360° ${n}장`;
     $('[data-action="capture"] .card__desc').textContent = rings.length === 3
       ? "좁은 공간이라 바닥 쪽·정면·천장 쪽 세 바퀴를 돌아요. 불을 켜고 가운데에 서서 주황 점을 따라가면 저절로 찍고 이어 붙여요."
       : "불을 켜고 이 공간 가운데에 서서, 주황 점을 따라 바닥 쪽 한 바퀴·천장 쪽 한 바퀴를 돌면 저절로 찍고 이어 붙여요. 휴대폰을 몸 가까이 두고 제자리에서 돌아 주세요.";
     $('[data-action="remove-space"]').hidden = state.spaces.length <= 1;
   }
+  renderScanBox();
 }
 $('[data-action="rename-space"]').addEventListener("click", () => {
   const s = currentSpace();
@@ -174,7 +178,7 @@ function goStep(step) {
   if (step === "capture") renderCaptureMode();
   if (step === "home") renderHome();
   renderSpaceBar();
-  if (step === "edit") { pano.resize(); plan.render(); renderInspector(); updateSummary(); }
+  if (step === "edit") { renderEditMode(); pano.resize(); plan.render(); renderInspector(); updateSummary(); }
   if (step === "pins") { if (!state.pins) computePins(); else renderPins(); }
   if (step === "view") show3D();
 }
@@ -256,6 +260,298 @@ $('[data-action="capture"]').addEventListener("click", () => {
   });
 });
 
+// ───── 1-b. 사진 여러 장 → 3D → 배치도 (2026-12-08) ─────
+// 실제 기숙사·랩실에서 360° 짜깁기가 무너져서 들인 길. PC 서버(start.bat)의 3D 엔진(VGGT)이 사진 12~16장으로 방을 세운다.
+// 작업 상태는 공간(space.scan)에 두고 PC에도 보관한다: 임시 주소가 바뀌거나 화면을 닫아도 같은 작업 번호로 이어서 찍고 결과를 받는다.
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const scanNote = new Map();       // 공간 id → 잠깐 보여 줄 안내(올리는 중·연결 끊김)
+const polling = new Set();        // 결과를 기다리는 작업 번호
+const pointsCache = new Map();    // 공간 id → 풀어 둔 점 구름
+
+async function refreshScanAvailability() {
+  const h = await AI.health();
+  const on = !!(h.ok && h.scan);
+  $$("[data-scan-only]").forEach((el) => {
+    el.classList.toggle("is-off", !on);
+    el.title = on ? "" : "PC에서 Project/start.bat으로 켠 서버가 필요해요(이 화면은 그 서버가 보여 준 주소로 열어야 해요).";
+  });
+  return h;
+}
+
+async function ensureScanServer() {
+  const h = await AI.health();
+  if (h.ok && h.scan) return true;
+  toast(h.ok ? ((h.messages && h.messages.scan) || "사진 여러 장 3D가 설치되지 않았어요. PC에서 start.bat을 실행해 주세요.")
+    : "사진 여러 장은 PC 서버가 필요해요. PC에서 Project/start.bat을 실행하고, PC 화면의 QR로 이 앱을 열어 주세요.");
+  return false;
+}
+
+async function ensureSpace() {
+  if (!state.spaces.length) { setSpaces(SP.makeSpaces({ room: 1 })); await switchSpace(state.spaces[0].id); }
+  return currentSpace();
+}
+
+/** 공간의 사진 여러 장 작업 상태를 바꾸고 저장·화면 갱신. */
+function patchScan(spaceId, patch) {
+  const s = spaceById(spaceId);
+  if (!s) return;
+  s.capture = "photos";
+  s.scan = Object.assign({}, s.scan || {}, patch);
+  saveNow();
+  if (state.currentSpace === spaceId && state.step === "capture") renderScanBox();
+  renderSpaceBar();
+}
+
+function noteScan(spaceId, html, kind) {
+  if (html) scanNote.set(spaceId, { html, kind }); else scanNote.delete(spaceId);
+  if (state.currentSpace === spaceId && state.step === "capture") renderScanBox();
+}
+
+/** 촬영 화면 위 상자: 찍던 사진 이어 하기 / 만드는 중 / 실패 안내. */
+function renderScanBox() {
+  const box = $("#scan-box"), s = currentSpace();
+  const sc = s && isPhotoSpace(s) ? s.scan : null, note = s && scanNote.get(s.id);
+  let html = "";
+  if (note) html = note.html;
+  else if (sc && sc.state === "processing") html = `<b>배치도를 만드는 중이에요</b> — ${esc(sc.stage || "차례 기다리는 중")}<br><span class="muted">보통 1분 안쪽이에요. 다른 공간으로 가도 계속 만들어요.</span>`;
+  else if (sc && sc.state === "failed") {
+    html = `<b>배치도를 만들지 못했어요.</b> ${esc(sc.error || "")}<div class="actions"><button type="button" class="btn small" data-scan="resume">사진 더 찍기</button>` +
+      `<button type="button" class="btn small" data-scan="retry">다시 만들기</button><button type="button" class="btn small" data-scan="discard">처음부터</button></div>`;
+  } else if (sc && sc.state === "capturing" && sc.n > 0) {
+    html = `<b>찍던 사진 ${sc.n}장이 PC에 있어요.</b><div class="actions"><button type="button" class="btn small btn--primary" data-scan="resume">이어서 찍기</button>` +
+      (sc.n >= 8 ? `<button type="button" class="btn small" data-scan="start">이 사진으로 배치도 만들기</button>` : "") +
+      `<button type="button" class="btn small" data-scan="discard">버리고 처음부터</button></div>`;
+  }
+  box.hidden = !html;
+  box.className = "scan-box" + (note && note.kind ? " is-" + note.kind : sc && sc.state === "failed" ? " is-error" : "");
+  box.innerHTML = html;
+}
+
+$("#scan-box").addEventListener("click", async (e) => {
+  const a = e.target.dataset.scan, s = currentSpace();
+  if (!a || !s || !s.scan) return;
+  if (a === "resume") startScan();
+  if (a === "start" || a === "retry") startScanProcessing(s.id, s.scan.job);
+  if (a === "discard") {
+    if (!confirm("찍어 둔 사진으로 만든 작업을 버리고 처음부터 할까요?")) return;
+    if (!s.room) delete s.capture;
+    delete s.scan;
+    scanNote.delete(s.id);
+    saveNow();
+    renderScanBox();
+  }
+});
+
+/** iOS는 기울기 센서 허락을 '누른 순간'에 물어야 한다: 클릭 처리의 첫 줄에서 부른다. */
+function askMotionPermission() {
+  try {
+    if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") return DeviceMotionEvent.requestPermission().catch(() => {});
+  } catch (e) { /* 무시 */ }
+  return Promise.resolve();
+}
+
+/** '사진 여러 장으로 찍기': 찍던 작업이 있으면 이어서, 없으면 새 작업. */
+async function startScan() {
+  const motion = askMotionPermission();
+  await ensureSpace();
+  if (!(await ensureScanServer())) return;
+  await motion;
+  const s = currentSpace();
+  let job = s.scan && (s.scan.state === "capturing" || s.scan.state === "failed") ? s.scan.job : null, base = 0, check = null;
+  if (job) {
+    try {
+      const st = await AI.scanStatus(job);
+      if (st.started) job = null;
+      else { base = st.n || 0; check = st.check && st.check.state === "done" ? st.check : null; }
+    } catch (e) {
+      if (e.status !== 404) { toast(e.message); return; }
+      job = null;
+    }
+  }
+  if (!job) {
+    if (state.room && !confirm("이 공간을 사진 여러 장으로 새로 찍을까요? 지금 맞춘 방은 새 결과로 바뀌어요.")) return;
+    try { job = await AI.scanNew(s.type); } catch (e) { toast(e.message); return; }
+    patchScan(s.id, { job, state: "capturing", n: 0, error: null });
+  }
+  noteScan(s.id, null);
+  const spaceId = s.id;
+  try {
+    await openScanCapture({
+      job, base, check, heightCm: userHeightCm, onToast: toast,
+      onFinish: (n) => { patchScan(spaceId, { n }); startScanProcessing(spaceId, job); },
+      onClose: (n, lost) => {
+        patchScan(spaceId, { n });
+        if (lost) noteScan(spaceId, `<b>${esc(lost)}</b>`, "error");
+        else if (n) toast(`${n}장 찍었어요. '이어서 찍기'로 계속하거나, 8장 이상이면 바로 배치도를 만들 수 있어요.`);
+      }
+    });
+  } catch (e) { toast(e.message); }
+}
+$('[data-action="scan"]').addEventListener("click", startScan);
+
+async function startScanProcessing(spaceId, job) {
+  noteScan(spaceId, null);
+  patchScan(spaceId, { state: "processing", stage: "시작하는 중", error: null });
+  try {
+    await AI.scanStart(job, userHeightCm());
+  } catch (e) {
+    if (e.lost) { patchScan(spaceId, { state: "capturing" }); noteScan(spaceId, `<b>${esc(e.message)}</b>`, "error"); }
+    else patchScan(spaceId, { state: "failed", error: e.message });
+    return;
+  }
+  pollScan(spaceId, job);
+}
+
+async function pollScan(spaceId, job) {
+  if (polling.has(job)) return;
+  polling.add(job);
+  let fails = 0;
+  try {
+    for (;;) {
+      let st;
+      try { st = await AI.scanStatus(job, 1); fails = 0; } catch (e) {
+        if (e.status === 404) { patchScan(spaceId, { state: "failed", error: e.message }); return; }
+        if (++fails >= 6) { noteScan(spaceId, `<b>${esc(AI.LOST_MSG)}</b>`, "error"); return; }
+        await sleep(2000);
+        continue;
+      }
+      if (st.done && st.error) { patchScan(spaceId, { state: "failed", error: st.error }); return; }
+      if (st.done && st.result) { await applyScanResult(spaceId, job, st); return; }
+      if (!st.started) { patchScan(spaceId, { state: "capturing", n: st.n }); return; }   // 서버가 다시 켜져 처리 전으로 돌아감
+      const s = spaceById(spaceId);
+      if (s && s.scan && s.scan.stage !== st.stage) patchScan(spaceId, { stage: st.stage });
+      await sleep(2000);
+    }
+  } finally { polling.delete(job); }
+}
+
+async function applyScanResult(spaceId, job, st) {
+  let blob = null;
+  try { blob = new Blob([await AI.scanPoints(job)], { type: "application/octet-stream" }); } catch (e) { /* 점 구름 없이도 방은 쓸 수 있다 */ }
+  const r = st.result, room = r.room;
+  pointsCache.delete(spaceId);
+  const warn = (r.quality && r.quality.warnings) || [];
+  const msg = `사진 ${st.n}장으로 배치도를 만들었어요(${Math.round(st.secs || 0)}초). 가구 ${room.furniture.length}개는 AI 추정이라 이름·자리를 확인해 주세요.` +
+    (warn.length ? " " + warn.join(" ") : "") + (st.notice ? " " + st.notice : "");
+  if (state.currentSpace === spaceId) {
+    setScanResult(room, r.photos, blob);
+    noteScan(spaceId, null);
+    goStep("edit");
+    pano.resetView();
+    setStatus(msg, warn.length ? "" : "ok");
+  } else {
+    const s = spaceById(spaceId);
+    if (!s) return;
+    Object.assign(s, { room, photos: r.photos, points: blob, capture: "photos", pins: null });
+    s.scan = Object.assign({}, s.scan, { state: "done", camH0: room.camera.height });
+    saveNow();
+    renderSpaceBar();
+    toast(`'${s.name}' 배치도가 다 됐어요. 공간 줄에서 눌러 확인해 주세요.`);
+  }
+}
+
+/** 다시 열었을 때: 만드는 중이던 작업은 결과를 기다리고, 찍던 작업은 PC에 올라간 장수를 읽어 온다. */
+async function resumeScans() {
+  for (const s of state.spaces) {
+    const sc = s.scan;
+    if (!sc || !sc.job) continue;
+    if (sc.state === "processing") pollScan(s.id, sc.job);
+    else if (sc.state === "capturing") {
+      try {
+        const st = await AI.scanStatus(sc.job, 1);
+        if (st.started && !st.done) patchScan(s.id, { state: "processing", stage: st.stage }), pollScan(s.id, sc.job);
+        else if (st.done && st.result && !s.room) applyScanResult(s.id, sc.job, st);
+        else patchScan(s.id, { n: st.n });
+      } catch (e) { /* 서버가 없으면 나중에 */ }
+    }
+  }
+}
+
+/** 사진첩에서 고른 사진 → 1280 px JPEG(브라우저가 EXIF 회전을 반영). */
+function shrinkPhoto(file) {
+  return new Promise((ok, bad) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.round(img.naturalWidth * s), h = Math.round(img.naturalHeight * s);
+      const c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      c.getContext("2d").drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      c.toBlob((b) => (b ? ok({ blob: b, w, h }) : bad(new Error("toBlob"))), "image/jpeg", 0.88);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); bad(new Error("이 사진을 열지 못했어요")); };
+    img.src = url;
+  });
+}
+
+$("#file-photos").addEventListener("change", async (e) => {
+  const files = [...e.target.files];
+  e.target.value = "";
+  if (!files.length) return;
+  await ensureSpace();
+  if (!(await ensureScanServer())) return;
+  if (state.room && !confirm("이 공간을 고른 사진으로 새로 만들까요? 지금 맞춘 방은 새 결과로 바뀌어요.")) return;
+  const s = currentSpace();
+  noteScan(s.id, "사진 준비 중…");
+  let blobs = [], portrait = 0, broken = 0;
+  for (const f of files) {
+    try {
+      const r = await shrinkPhoto(f);
+      if (r.h > r.w) portrait++;            // 세로 사진은 3D 엔진이 위아래를 잘라 써서 뺀다
+      else blobs.push(r.blob);
+    } catch (err) { broken++; }
+  }
+  if (blobs.length > 16) {                  // 16장 넘으면 GPU 메모리가 넘쳐 매우 느려진다 → 고르게 16장
+    const step = blobs.length / 16;
+    blobs = Array.from({ length: 16 }, (_, i) => blobs[Math.floor(i * step)]);
+  }
+  const extra = (portrait ? ` 세로 사진 ${portrait}장은 뺐어요(가로로 찍어 주세요).` : "") + (broken ? ` 못 연 사진 ${broken}장.` : "");
+  if (blobs.length < 8) { noteScan(s.id, `<b>쓸 수 있는 가로 사진이 ${blobs.length}장이에요.</b> 8장 이상(12장 이상 권장) 골라 주세요.${esc(extra)}`, "error"); return; }
+  try {
+    const job = await AI.scanNew(s.type);
+    patchScan(s.id, { job, state: "capturing", n: 0, error: null });
+    for (let i = 0; i < blobs.length; i++) {
+      noteScan(s.id, `사진 올리는 중 ${i + 1}/${blobs.length}…${esc(extra)}`);
+      const n = await AI.scanPhoto(job, i, blobs[i]);
+      patchScan(s.id, { n });
+    }
+    startScanProcessing(s.id, job);
+  } catch (err) { noteScan(s.id, `<b>${esc(err.message)}</b>`, "error"); }
+});
+
+/** 지금 공간의 점 구름(없으면 서버 작업에서 다시 받는다). */
+async function currentPoints() {
+  const s = currentSpace();
+  if (!isPhotoSpace(s) || !state.room) return null;
+  if (pointsCache.has(s.id)) return pointsCache.get(s.id);
+  let blob = s.points || null;
+  if (!blob && s.scan && s.scan.job) {
+    try { blob = new Blob([await AI.scanPoints(s.scan.job)]); s.points = blob; saveNow(); } catch (e) { blob = null; }
+  }
+  const p = blob ? AI.parsePoints(await blob.arrayBuffer()) : null;
+  if (p) pointsCache.set(s.id, p);
+  return p;
+}
+
+/** 3D 화면에 점 구름을 넣는다(방 크기를 휴대폰 높이로 고쳤으면 같은 비율로). setRoom보다 먼저 불러야 벽을 뒤로 물린다. */
+async function applyPoints(v) {
+  const p = await currentPoints(), s = currentSpace();
+  const k = p && s.scan && s.scan.camH0 ? state.room.camera.height / s.scan.camH0 : 1;
+  v.setPoints(p, k);
+  const b = $('[data-action="view-points"]');
+  b.hidden = !p;
+  b.setAttribute("aria-pressed", String(v.opts.points !== false));
+}
+
+/** 방 맞추기 화면: 사진 여러 장 공간은 파노라마가 없으니 도면만. */
+function renderEditMode() {
+  const photos = isPhotoSpace(currentSpace()) && !state.pano;
+  $(".pano-wrap").hidden = photos;
+  $('[data-action="add-corner"]').hidden = photos;
+  $("#photo-banner").hidden = !photos;
+}
+
 async function loadSamples() {
   const list = $("#sample-list");
   try {
@@ -293,16 +589,22 @@ async function loadSamples() {
 
 async function offerResume() {
   const saved = await loadSaved();
-  if (!saved) return;
+  // PC 서버가 내준 화면이면 PC에 보관된 작업도 본다(휴대폰 임시 주소가 바뀌면 브라우저 저장이 안 보이므로). 더 최근 것을 고른다.
+  const remote = AI.servedByServer() ? await AI.projectGet() : null;
+  const remoteNewer = remote && (!saved || new Date(remote.exportedAt) > new Date(saved.savedAt));
+  if (!saved && !remote) return;
   const el = $("#resume");
   el.hidden = false;
-  const names = saved.spaces.map((s) => s.name).join(", ");
-  el.innerHTML = `지난 작업이 있어요 (${esc(new Date(saved.savedAt).toLocaleString("ko-KR"))} · ${esc(names)}). <button type="button" class="btn small" id="btn-resume">이어서 하기</button>`;
+  const src = remoteNewer ? remote : saved, when = remoteNewer ? remote.exportedAt : saved.savedAt;
+  const names = src.spaces.map((s) => s.name).join(", ");
+  el.innerHTML = `${remoteNewer ? "PC에 보관된 작업" : "지난 작업"}이 있어요 (${esc(new Date(when).toLocaleString("ko-KR"))} · ${esc(names)}). <button type="button" class="btn small" id="btn-resume">이어서 하기</button>`;
   $("#btn-resume").addEventListener("click", async () => {
     try {
-      await restoreSaved(saved);
+      if (remoteNewer) await importProject(remote);
+      else await restoreSaved(saved);
       if (state.userHeight) { $("#user-height").value = state.userHeight; showPhoneHeight(); }
       await openSpace(state.currentSpace);
+      resumeScans();
     } catch (e) { toast(e.message); }
   });
 }
@@ -319,7 +621,8 @@ let aiHealth = null;
 function setAiAvailability(h) {
   aiHealth = h;
   // 클라우드 서버는 잠들어 있어도 단추를 보인다(누르면 깨워서 맞춤). 내 PC 서버가 꺼져 있으면 숨긴다.
-  const on = !!(h && h.ok && h.layout) || AI.isRemote();
+  // 사진 여러 장 공간은 파노라마가 없어 360° 모서리 찾기를 쓸 수 없다.
+  const on = (!!(h && h.ok && h.layout) || AI.isRemote()) && !!state.pano;
   $('[data-action="ai-auto"]').hidden = !on;
   $$("[data-ai-only]").forEach((el) => { el.hidden = !on; });
 }
@@ -465,6 +768,14 @@ function linkOptions(o) {
 function renderInspector() {
   const el = $("#inspector"), sel = state.selection, room = state.room;
   if (!room) { el.innerHTML = ""; return; }
+  if ((!sel || sel.kind === "pin") && !state.pano && isPhotoSpace(currentSpace())) {
+    el.innerHTML = `<h3>도면 고치는 법</h3>
+      <p class="muted">① 도면의 <b>모서리 점</b>을 끌어 실제 벽 모서리에 맞춰요.<br>
+      ② <b>가구</b>를 누르면 종류·크기·회전을 바꿀 수 있어요(이름은 AI 추정). 없는 물건은 지우기.<br>
+      ③ 빠진 가구·<b>문·창</b>은 <b>가구·문·창 추가</b>로 넣고 도면에서 끌어요. 문을 넣고 '이어지는 곳'을 고르면 집 전체 배치도가 이어져요.</p>
+      <p class="tiny">가구 ${room.furniture.length}개 · 문 ${room.openings.filter((o) => o.type === "door").length}개 · 창 ${room.openings.filter((o) => o.type === "window").length}개</p>`;
+    return;
+  }
   if (!sel || sel.kind === "pin") {
     el.innerHTML = `<h3>방 맞추는 법</h3>
       <p class="muted">① 파노라마의 <b>주황 점</b>을 사진 속 바닥 모서리에, <b>네모</b>를 천장 모서리에 맞춰요.<br>
@@ -490,7 +801,7 @@ function renderInspector() {
       <div class="row"><span>높이 (m)</span><input data-f="h" type="number" step="0.05" min="0.05" value="${f.h.toFixed(2)}"></div>
       <div class="row"><span>회전 (°)</span><input data-f="rot" type="number" step="5" value="${Math.round(((f.rot || 0) * 180) / Math.PI)}"></div>
       <div class="actions"><button type="button" class="btn small" data-insp="snap">가까운 벽에 붙이기</button><button type="button" class="btn small" data-insp="delete">지우기</button></div>
-      ${f.ai ? '<p class="tiny">AI가 방향을 보고 놓은 가구예요. 사진과 맞는지 확인해 주세요.</p>' : ""}`;
+      ${f.ai === "scan" ? '<p class="tiny">3D에서 찾은 덩어리예요. 자리·크기는 3D, 이름은 AI 추정이에요.</p>' : f.ai ? '<p class="tiny">AI가 방향을 보고 놓은 가구예요. 사진과 맞는지 확인해 주세요.</p>' : ""}`;
   } else if (sel.kind === "opening") {
     const o = room.openings[sel.index];
     if (!o) { el.innerHTML = ""; return; }
@@ -663,6 +974,7 @@ async function showPinPreview(id) {
   try {
     const v = await ensure3D();
     v.setPano(state.pano);
+    await applyPoints(v);
     v.setRoom(state.room, state.pins);
     const canvas = $("canvas", li);
     v.renderPinPreview(p, canvas);
@@ -695,6 +1007,7 @@ async function show3D() {
   const v = await ensure3D();
   if (!state.pins) computePins();
   v.setPano(state.pano);
+  await applyPoints(v);
   v.setRoom(state.room, state.pins);
   v.setOptions({ photo: true, furniture: true, pins: true, ceiling: false });
   v.resetView(true);
@@ -712,6 +1025,12 @@ $("#view-pinbar").addEventListener("click", (e) => {
   view3d.viewFromPin(p);
   $("#view-caption").textContent = `${p.no || p.id}. ${p.label} — ${p.stand || ""}${p.target ? " · " + p.target : ""}`;
 });
+$('[data-action="view-points"]').addEventListener("click", (e) => {
+  if (!view3d) return;
+  const on = view3d.opts.points === false;
+  view3d.setOptions({ points: on });
+  e.currentTarget.setAttribute("aria-pressed", String(on));
+});
 $('[data-action="view-reset"]').addEventListener("click", () => {
   if (!view3d) return;
   view3d.resetView();
@@ -728,6 +1047,19 @@ menu.addEventListener("click", async (e) => {
   if ((a === "export" || a === "export-room") && !state.room) { toast("저장할 작업이 없어요."); return; }
   if (a === "export") download("banglog-scan.json", JSON.stringify(await exportProject()));
   if (a === "export-room") download("banglog-room.json", JSON.stringify(Object.assign({}, state.room, { pins: state.pins ? state.pins.pins : undefined }), null, 2));
+  if (a === "open-pc") {
+    const remote = await AI.projectGet();
+    if (!remote) toast("PC에 보관된 작업이 없어요.");
+    else if (!state.spaces.some((s) => s.room) || confirm("지금 작업을 PC에 보관된 작업으로 바꿀까요?")) {
+      try {
+        await importProject(remote);
+        if (state.userHeight) { $("#user-height").value = state.userHeight; showPhoneHeight(); }
+        await openSpace(state.currentSpace);
+        resumeScans();
+        toast("PC에 보관된 작업을 열었어요.");
+      } catch (err) { toast(err.message); }
+    }
+  }
   if (a === "reset" && confirm("지금 작업을 지우고 처음부터 할까요? (되돌릴 수 없어요)")) {
     await clearSaved();
     location.reload();
@@ -781,9 +1113,16 @@ on("select", (sel) => {
 on("pano", () => { $$(".step").forEach((b) => { if (b.dataset.step === "edit") b.disabled = false; }); renderSpaceBar(); });
 window.addEventListener("beforeunload", () => { saveNow(); });
 
+// PC 서버가 내준 화면(휴대폰 → 임시 주소)이면 작업을 PC에도 보관하고, 메뉴에 'PC에 보관된 작업 열기'를 보인다
+if (AI.servedByServer()) {
+  setRemoteSaver(AI.projectPut);
+  $$("[data-server-only]").forEach((el) => { el.hidden = false; });
+}
+
 loadSamples();
 offerResume();
 renderCaptureMode();
+refreshScanAvailability();
 
 // 개발·테스트용: 콘솔에서 상태를 볼 수 있게 한다(예: BLApp.state.room)
-window.BLApp = { state, roomChanged, goStep, pano, plan, openSpace, startHome };
+window.BLApp = { state, roomChanged, goStep, pano, plan, openSpace, startHome, resumeScans };

@@ -65,11 +65,19 @@
           // 맞추는 중인 방(카메라가 밖 등)도 저장될 수 있으므로 형식 오류만 막는다
           if (s.room.format !== "banglog-room") throw new Error(errs[0]);
         }
-        return {
+        var out = {
           id: String(s.id || "s" + (i + 1)), type: SPACE_TYPES[s.type] ? s.type : "other",
           name: String(s.name || (SPACE_TYPES[s.type] || SPACE_TYPES.other).label).slice(0, 20),
           room: s.room || null, panoSource: s.panoSource || null, pano: s.pano || null
         };
+        // 2026-12-08 사진 여러 장 공간: 촬영 방법·서버 작업·찍은 자리·점 구름(data URL)
+        if (s.capture === "photos") {
+          out.capture = "photos";
+          if (s.scan && typeof s.scan === "object") out.scan = s.scan;
+          if (Array.isArray(s.photos)) out.photos = s.photos;
+          if (typeof s.points === "string") out.points = s.points;
+        }
+        return out;
       });
       var cur = spaces.some(function (s) { return s.id === data.currentSpace; }) ? data.currentSpace : spaces[0].id;
       return { version: 2, userHeight: data.userHeight || null, spaces: spaces, currentSpace: cur };
