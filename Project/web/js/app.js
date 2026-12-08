@@ -389,11 +389,11 @@ async function startScan() {
 }
 $('[data-action="scan"]').addEventListener("click", startScan);
 
-async function startScanProcessing(spaceId, job) {
+async function startScanProcessing(spaceId, job, heightCm) {
   noteScan(spaceId, null);
   patchScan(spaceId, { state: "processing", stage: "시작하는 중", error: null });
   try {
-    await AI.scanStart(job, userHeightCm());
+    await AI.scanStart(job, heightCm || userHeightCm());
   } catch (e) {
     if (e.lost) { patchScan(spaceId, { state: "capturing" }); noteScan(spaceId, `<b>${esc(e.message)}</b>`, "error"); }
     else patchScan(spaceId, { state: "failed", error: e.message });
@@ -508,17 +508,44 @@ $("#file-photos").addEventListener("change", async (e) => {
   }
   const extra = (portrait ? ` 세로 사진 ${portrait}장은 뺐어요(가로로 찍어 주세요).` : "") + (broken ? ` 못 연 사진 ${broken}장.` : "");
   if (blobs.length < 8) { noteScan(s.id, `<b>쓸 수 있는 가로 사진이 ${blobs.length}장이에요.</b> 8장 이상(12장 이상 권장) 골라 주세요.${esc(extra)}`, "error"); return; }
+  await uploadPhotoSet(s, blobs, extra);
+});
+
+/** 사진 묶음 → 새 작업에 올리고 배치도 만들기 시작. 사진첩 고르기와 '예시 사진으로 해 보기'가 같이 쓴다. */
+async function uploadPhotoSet(s, blobs, extra, heightCm) {
   try {
     const job = await AI.scanNew(s.type);
     patchScan(s.id, { job, state: "capturing", n: 0, error: null });
     for (let i = 0; i < blobs.length; i++) {
-      noteScan(s.id, `사진 올리는 중 ${i + 1}/${blobs.length}…${esc(extra)}`);
+      noteScan(s.id, `사진 올리는 중 ${i + 1}/${blobs.length}…${esc(extra || "")}`);
       const n = await AI.scanPhoto(job, i, blobs[i]);
       patchScan(s.id, { n });
     }
-    startScanProcessing(s.id, job);
+    startScanProcessing(s.id, job, heightCm);
   } catch (err) { noteScan(s.id, `<b>${esc(err.message)}</b>`, "error"); }
-});
+}
+
+/** 2026-12-08 '예시 사진으로 해 보기': 저장소에 든 합성 사진으로 실제 처리 과정을 그대로 돌린다.
+ *  왜: 내려받은 사람이 휴대폰·방 없이도 1분 안에 '설치가 잘 됐는지 + 무엇이 나오는지' 볼 수 있게. */
+async function runScanSample(item) {
+  await ensureSpace();
+  if (!(await ensureScanServer())) return;
+  if (state.room && !confirm("이 공간을 예시 사진으로 새로 만들까요? 지금 맞춘 방은 새 결과로 바뀌어요.")) return;
+  const s = currentSpace();
+  noteScan(s.id, "예시 사진 불러오는 중…");
+  let blobs;
+  try {
+    blobs = await Promise.all(item.photos.map((f) => fetch(`samples/${item.dir}/${f}`).then((r) => { if (!r.ok) throw new Error(f); return r.blob(); })));
+  } catch (e) { noteScan(s.id, "<b>예시 사진을 불러오지 못했어요.</b> PC 서버가 내준 주소(start.bat → QR 또는 http://127.0.0.1:5005)로 열어 주세요.", "error"); return; }
+  if (item.heightCm) {
+    // 예시 사진은 정해진 휴대폰 높이에서 찍었다 → 키를 그 값으로 맞춰야 크기가 맞는다(나중에 바꾸면 방 크기도 같은 비율로 바뀜)
+    $("#user-height").value = item.heightCm;
+    $("#user-height").dispatchEvent(new Event("input"));
+    // 사진 여러 장은 키 × 0.87을 휴대폰 높이로 쓴다(server/scan3d/jobs.py cam_height)
+    toast(`예시 사진은 휴대폰 ${(item.heightCm * 0.87 / 100).toFixed(2)} m 높이(키 ${item.heightCm} cm)에서 찍어서 키를 맞췄어요. 내 방을 찍을 땐 내 키로 바꿔 주세요.`);
+  }
+  await uploadPhotoSet(s, blobs, " (예시 사진)", item.heightCm);
+}
 
 /** 지금 공간의 점 구름(없으면 서버 작업에서 다시 받는다). */
 async function currentPoints() {
@@ -560,8 +587,12 @@ async function loadSamples() {
     const idx = await res.json();
     const items = Array.isArray(idx) ? idx : idx.samples || [];
     const homes = Array.isArray(idx.homes) ? idx.homes : [];
-    list.innerHTML = homes.map((h) => `<button type="button" class="sample-btn sample-btn--home" data-home="${esc(h.id)}"><img src="samples/${esc(h.image)}" alt="" loading="lazy"><span>${esc(h.title)}</span></button>`).join("") +
+    const scans = Array.isArray(idx.scans) ? idx.scans : [];
+    list.innerHTML = scans.map((s) => `<button type="button" class="sample-btn sample-btn--scan" data-scan-sample="${esc(s.id)}" data-scan-only><img src="samples/${esc(s.image)}" alt="" loading="lazy"><span>${esc(s.title)}</span></button>`).join("") +
+      homes.map((h) => `<button type="button" class="sample-btn sample-btn--home" data-home="${esc(h.id)}"><img src="samples/${esc(h.image)}" alt="" loading="lazy"><span>${esc(h.title)}</span></button>`).join("") +
       items.map((s) => `<button type="button" class="sample-btn" data-sample="${esc(s.name || s.id)}"><img src="samples/${esc(s.image || (s.name || s.id) + ".jpg")}" alt="" loading="lazy"><span>${esc(s.title || s.name)}</span></button>`).join("") || '<span class="muted">예시가 없어요.</span>';
+    $$(".sample-btn[data-scan-sample]", list).forEach((b) => b.addEventListener("click", () => runScanSample(scans.find((x) => x.id === b.dataset.scanSample))));
+    if (scans.length) refreshScanAvailability();      // 방금 그린 버튼도 서버 유무(흐리게)를 반영
     $$(".sample-btn[data-home]", list).forEach((b) => b.addEventListener("click", async () => {
       const h = homes.find((x) => x.id === b.dataset.home);
       if (state.spaces.some((s) => s.room) && !confirm("지금 작업을 예시 집으로 바꿀까요? (지금 작업은 사라져요. 먼저 ☰ 메뉴에서 작업 파일로 저장할 수 있어요)")) return;

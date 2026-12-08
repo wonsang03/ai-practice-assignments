@@ -4,6 +4,8 @@
 >
 > **시작하기(실행 사이트): https://wonsang03.github.io/ai-practice-assignments/Project/** — 내려받기 → `start.bat` 더블 클릭 → 내 PC 서버가 켜지면 '앱 열기'·휴대폰 QR (아래 0장)
 >
+> **잘 되는지 확인:** `check.bat` 더블 클릭 → 마지막 줄 **PASS / FAIL** (휴대폰·방 사진 없이, 예시 사진 14장으로 실제 3D 처리까지 약 1분) — 또는 앱의 **예시로 해 보기 → 사진 14장으로 3D**
+>
 > 설치 없이 둘러보기(예시 방): https://wonsang03.github.io/ai-practice-assignments/Project/web/
 
 방로그(07)는 "방을 찍으면 도면을 만들고, 찍기 좋은 자리에 핀을 꽂아 준다"는 흐름을 보여 줬지만, 방 스캔·도면·핀 위치는 **미리 정해 둔 모의 값**이었습니다.
@@ -71,9 +73,21 @@ AI 결과는 모두 **추정**이고 직접 고칠 수 있습니다. PC 서버 �
      그래픽카드에 맞는 PyTorch(NVIDIA면 CUDA, 없으면 CPU) → 패키지 → VGGT·SAM2 코드(고정 커밋) → 모델 가중치(VGGT-1B 약 7 GB, SAM2.1-small, HorizonNet).
      HorizonNet 가중치는 학습 데이터 이용 조건 동의를 물어봅니다(`y`). 중간에 끊겨도 `start.bat`을 다시 누르면 받은 데까지 이어서 합니다.
    - **두 번째부터**는 바로 켜집니다(모델을 GPU에 올리는 데 30초~3분).
-3. PC 화면에 **QR 코드**가 뜹니다. 휴대폰 카메라로 찍어 열면 앱이 열리고, 사진은 PC가 처리합니다(임시 https 주소 — 15~20분마다 바뀌면 QR도 새로 뜸, 찍던 사진은 PC에 남아 이어짐).
+3. **잘 됐는지 확인 — 휴대폰·방 사진 없이 (둘 중 하나)**
+   - **`Project/check.bat` 더블 클릭**: 설치 → PyTorch·그래픽카드 → VGGT·SAM2 → 가중치 → PC 서버(꺼져 있으면 잠깐 켰다 끔) → **예시 사진 14장(정답을 아는 합성 원룸)을 실제로 3D 처리** → 정답과 비교까지 차례로 보고, 마지막에 **PASS / FAIL**과 고칠 방법을 씁니다(GPU 약 1분, 서버를 막 켰으면 모델 올리기 시간이 더 걸림).
+     ```
+     [5/6] PC 서버(포트 5005)
+       [OK] 이미 켜져 있는 서버를 써요 (cuda).
+     [6/6] 예시 사진 14장(합성 원룸, 정답 있음)으로 실제 3D 처리
+       [OK] 처리 45.5초 · 벽 모서리 4개 · 가구 덩어리 7개 · 점 60,000개
+         정답과 비교: 방 윤곽 IoU 0.95 (1 = 완전히 겹침, 합격 0.7) · 가구 6/6 찾음 (합격 3개 이상)
+      결과: 통과 — 이 PC에서 사진 여러 장 3D가 제대로 돌아요.
+      == PASS ==
+     ```
+   - **앱에서**: http://127.0.0.1:5005 → 촬영 화면 맨 아래 **예시로 해 보기 → 사진 14장으로 3D**. 휴대폰으로 찍은 것과 같은 과정(사진 올리기 → PC가 3D → 배치도·가구 → 핀 → 3D)을 예시 사진으로 그대로 돌려 결과 화면까지 봅니다. 키는 예시 사진을 찍은 높이(149 cm)로 바뀌니, 내 방을 찍을 땐 내 키로 바꿔 주세요.
+4. PC 화면에 **QR 코드**가 뜹니다. 휴대폰 카메라로 찍어 열면 앱이 열리고, 사진은 PC가 처리합니다(임시 https 주소 — 15~20분마다 바뀌면 QR도 새로 뜸, 찍던 사진은 PC에 남아 이어짐).
    PC에서만 쓰려면 브라우저로 **http://127.0.0.1:5005** 를 엽니다.
-4. (선택) `Project/server/.env`(처음 실행 때 만들어짐)의 `BAZE_API_KEY=` 뒤에 키를 넣으면 가구 이름(침대·책상…)을 AI가 붙입니다. 없어도 윤곽·가구 덩어리·3D는 다 되고 이름만 '기타'입니다.
+5. (선택) `Project/server/.env`(처음 실행 때 만들어짐)의 `BAZE_API_KEY=` 뒤에 키를 넣으면 가구 이름(침대·책상…)을 AI가 붙입니다. 없어도 윤곽·가구 덩어리·3D는 다 되고 이름만 '기타'입니다.
 
 | 필요한 것 | |
 | --- | --- |
@@ -87,6 +101,22 @@ AI 결과는 모두 **추정**이고 직접 고칠 수 있습니다. PC 서버 �
 - 수동 설치(macOS·Linux 포함): `python -m venv ~/banglog-venv3d` → 그 파이썬으로 `python server/setup_3d.py` → `python server/serve.py`(폴더 이름이 `venv3d`로 끝나면 가중치도 그 안 `hf/`에 받음).
 - 휴대폰 접속은 serveo.net 임시 주소(무료·계정 없음, Windows 기본 ssh)를 씁니다. 주소에는 접속 열쇠(`?k=`)가 붙어서, 주소만 안 사람은 PC의 AI를 쓸 수 없습니다.
 - 사용 허락: VGGT-1B 가중치는 **비상업** 이용 조건입니다(수업 과제 용도). SAM2는 Apache-2.0, HorizonNet 코드는 MIT.
+
+### 잘 안 될 때
+
+| 보이는 것 | 할 일 |
+| --- | --- |
+| `start.bat`: `Python 3.10 - 3.13 not found` | [python.org](https://www.python.org/downloads/)에서 파이썬 3.13을 설치할 때 **Add python.exe to PATH**를 체크하고 `start.bat`을 다시 실행 |
+| 더블 클릭하자 Windows 보안 경고(파란 창 'PC 보호' 또는 '보안 경고') | 인터넷에서 받은 파일이라 묻는 것. **추가 정보 → 실행**(또는 **실행**). 미리 막으려면 ZIP을 풀기 전에 ZIP 파일 속성 → **차단 해제** |
+| 설치 중 `[오류] ... 설치 명령이 실패했어요` | 인터넷이 끊긴 경우가 대부분. `start.bat`을 다시 누르면 끝난 단계는 건너뛰고 받은 데까지 이어서 함 |
+| `check.bat`: `[FAIL] BangLog Scan is not installed on this PC yet` | `start.bat`을 먼저 실행해 처음 설치를 끝내기 |
+| `check.bat`: `[주의] ... GPU 없이 CPU로 돌아요` | NVIDIA 그래픽카드가 없거나 드라이버가 없음. 돌기는 하지만 몇 분~수십 분. 그래픽카드가 있으면 드라이버 설치 → `%LOCALAPPDATA%\BangLogScan` 폴더 지우고 `start.bat` |
+| `GPU 메모리가 모자랐어요` | 게임 등 그래픽카드를 쓰는 프로그램을 닫거나, 사진을 12장쯤으로 줄여 다시 |
+| 서버 창에 `10048`(소켓 주소는 하나만 사용) 또는 `Address already in use` 오류 | 다른 프로그램이 5005번을 씀 → `start.bat --port 5006`(확인은 `check.bat --port 5006`) |
+| 시작하기 페이지가 빨간불·"허락이 막혀 있어요" | 주소창 왼쪽 자물쇠 → **로컬 네트워크 액세스 허용** 후 새로 고침. 또는 그냥 http://127.0.0.1:5005 를 직접 열기 |
+| 휴대폰에서 QR 주소가 안 열림 | 임시 주소는 15~20분마다 바뀜 → PC 화면의 새 QR로. 학교·회사 인터넷은 임시 주소(ssh)를 막기도 함 → 휴대폰 데이터로 열거나, PC에서 **사진첩에서 여러 장 고르기** |
+| 가구 이름이 모두 '기타' | 정상(BAZE 키가 없을 때). 위 5번처럼 키를 넣으면 이름을 붙임 |
+| 디스크 공간 부족 | C 드라이브에 약 15 GB 필요. 다른 드라이브에 두려면 명령 창에서 `set BANGLOG_VENV=D:\BangLog\venv3d` 후 `start.bat` |
 
 ## 1. 사진 여러 장으로 찍기 (추천)
 
@@ -255,7 +285,9 @@ AI 서버를 Hugging Face Spaces(Docker, 무료 CPU)에 올리면 GitHub Pages �
 | 사진 여러 장 서버 | `server/.venv3d/Scripts/python -m unittest discover -s tests` (server 폴더에서) | 98개 통과 — `test_scan.py` 11개(올리기→확인→만들기 흐름, 나쁜 사진 거르기, 공개 주소는 열쇠 필요, PC 보관 작업 파일, 웹앱 내주기, 방 좌표 변환·문이 아래로, 벽 덮임·다음 자리, 점 구름 파일, 휴대폰 높이, 이름 없는 벽 조각 버리기) |
 | 찍기 안내 화면 | `node --test tests/*.test.js` | 57개 통과 — `scan.test.js`(단계 문장, 확인 지도, 작업 파일 옮기기, 점 구름 읽기) |
 | 앱 안 전체 흐름 | `python tools/record_demo.py <합성 세트>` — 가짜 카메라로 합성 원룸 14장을 실제 앱에 넣고 녹화 | 공간 고르기 → 안내 따라 14장(6장째부터 확인 지도) → PC가 만들기 → 배치도·가구 7개 → 핀 13곳·미리보기 → 3D 점 구름·핀 시점. 위 영상이 그 녹화 |
-| 내려받아 실행 | `start.bat` 처음 실행(설치 확인 실패 → `setup_3d.py` 설치 → 서버) / 두 번째 실행 | 두 갈래 모두 서버까지 켜짐. 두 번째부터는 설치를 건너뛰고 모델 올리기 약 25초(가중치가 있으면 인터넷 확인 안 함). 설치 단계는 이미 받은 패키지 위에서 다시 돌려 본 것이고, 빈 PC에서 10 GB를 처음부터 받는 것은 아직 해 보지 않음 |
+| 내려받아 실행 | GitHub ZIP을 새 폴더(깊은 한글 경로)에 풀고 `start.bat` 처음 실행 → 5단계 설치 → 서버 / 두 번째 실행 | 처음 시험에서 깊은 폴더의 260자 경로 제한으로 PyTorch 설치가 실패 → 설치 자리를 `%LOCALAPPDATA%\BangLogScan\venv3d`로 옮긴 뒤 설치 → 서버 → 합성 원룸 처리(IoU 0.947)까지 통과. 두 번째부터는 설치를 건너뜀. PyTorch·VGGT 가중치는 이미 받아 둔 파일을 썼고, 빈 PC에서 10 GB를 처음부터 받는 것과 Windows 보안 경고 창은 아직 해 보지 않음 |
+| 설치 확인 `check.bat` (2026-12-08) | 서버가 켜져 있을 때 / 꺼져 있을 때(잠깐 켜서 시험하고 끔) | 두 경우 모두 **PASS**: 방 윤곽 IoU 0.95·가구 6/6·점 60,000개, 처리 45초(꺼져 있을 땐 모델 올리기 포함 228초 — 이 PC는 가중치가 HDD에 있어 느림) |
+| 앱 '예시로 해 보기 → 사진 14장으로 3D' | 브라우저에서 http://127.0.0.1:5005 → 버튼 | 예시 사진 14장 올리기 → PC가 3D → 배치도·가구 8개(82초, 서버를 켠 뒤 첫 작업이라 모델 올리기 포함) → 방 맞추기 화면까지 |
 
 ### 360° 방식 (2026-11-27 ~ 12-01)
 
@@ -307,6 +339,7 @@ AI 서버를 Hugging Face Spaces(Docker, 무료 CPU)에 올리면 GitHub Pages �
 Project/
 ├─ index.html              시작하기 페이지(Pages /Project/): 내려받기 → start.bat → 내 PC 서버 확인 → 앱 열기·QR
 ├─ start.bat               내려받아 더블 클릭: 설치(처음 한 번) → PC 서버 → 휴대폰 QR
+├─ check.bat               설치 확인: 설치·GPU·가중치·서버 → 예시 사진 14장 실제 처리 → PASS/FAIL (server/selftest.py)
 ├─ docs/DESIGN.md          좌표·데이터·API 약속 (모든 모듈 공통)
 ├─ docs/demo/              사용 영상(demo.mp4·gif), 단계 화면, 결과 그림, 결과 한눈에 페이지
 ├─ web/                    정적 웹앱 (GitHub Pages)
@@ -323,10 +356,11 @@ Project/
 │  ├─ js/plan-editor.js    도면 편집(SVG)
 │  ├─ js/view3d.js         three.js 3D, 사진 입히기 셰이더
 │  ├─ js/ai.js, store.js, app.js
-│  └─ samples/             합성 예시 방(사진 + 정답 JSON)
+│  └─ samples/             합성 예시 방(사진 + 정답 JSON), scan_oneroom/ = 사진 14장 예시(앱 버튼·check.bat이 씀)
 ├─ server/                 Flask AI 서버 (HorizonNet + BAZE)
 │  ├─ serve.py             웹앱 + API + 임시 주소 + 접속 열쇠 QR
 │  ├─ setup_3d.py          3D용 가상환경 설치(PyTorch·VGGT·SAM2 코드·가중치), requirements-3d.txt
+│  ├─ selftest.py          설치 확인(check.bat이 부름)
 │  └─ scan3d/              사진 여러 장 → VGGT 3D → 방 윤곽·가구 → 이름(BAZE+SAM2) → 방 데이터, 작업 줄·API
 ├─ deploy/hf-space/        Hugging Face Space용 Dockerfile·설명(tools/build_space.py로 합침)
 ├─ tools/make_synthetic.py 합성 방 렌더러(예시·테스트 데이터 생성)

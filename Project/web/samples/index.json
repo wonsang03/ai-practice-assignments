@@ -92,5 +92,32 @@
       "image": "home_room.jpg",
       "project": "home_a.json"
     }
+  ],
+  "scans": [
+    {
+      "id": "scan_oneroom",
+      "title": "사진 14장으로 3D — 원룸 A(합성)",
+      "description": "합성 원룸을 휴대폰 높이 1.30 m에서 가로로 찍은 사진 14장(문 앞 3 · 반대쪽 3 · 가운데 8). PC 서버가 있으면 실제 처리 과정을 그대로 돌려 설치가 잘 됐는지도 확인할 수 있어요.",
+      "dir": "scan_oneroom",
+      "photos": [
+        "00_entrance0.jpg",
+        "01_entrance1.jpg",
+        "02_entrance2.jpg",
+        "03_opposite0.jpg",
+        "04_opposite1.jpg",
+        "05_opposite2.jpg",
+        "06_center0.jpg",
+        "07_center1.jpg",
+        "08_center2.jpg",
+        "09_center3.jpg",
+        "10_center4.jpg",
+        "11_center5.jpg",
+        "12_center6.jpg",
+        "13_center7.jpg"
+      ],
+      "heightCm": 149,
+      "image": "scan_oneroom/06_center0.jpg",
+      "truth": "scan_oneroom/gt.json"
+    }
   ]
 }

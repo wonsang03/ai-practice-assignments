@@ -16,6 +16,7 @@
   - `scan3d/`(2026-12-08) — 사진 여러 장 → VGGT-1B 3D → 방 윤곽·가구 덩어리(`layout3d`) → BAZE+SAM2 이름(`naming`) → 방 데이터(`convert`). 작업 줄(`jobs`), API(`routes`).
     무거운 패키지는 3D용 가상환경(가중치도 그 안 `hf/`)에: 새 설치는 `%LOCALAPPDATA%\BangLogScan\venv3d`(깊은 폴더의 260자 경로 제한 피하기), 예전 설치·개발 PC는 `server/.venv3d`(git 제외). 위치는 `scan3d.venv3d_dir()`이 돌고 있는 파이썬으로 정한다. 작업 폴더 `server/scan_jobs/`(실제 집 사진, git 제외).
   - `serve.py` — 웹앱+API를 같이 내주고, 휴대폰용 임시 주소(serveo)와 접속 열쇠 QR(`/qr`)을 띄운다. `Project/start.bat`이 `setup_3d.py`(처음 설치) 뒤 이걸 켠다.
+  - `selftest.py`(2026-12-08) — `Project/check.bat`이 부르는 설치 확인. 설치·GPU·가중치·서버(꺼져 있으면 잠깐 켬) → `web/samples/scan_oneroom`(합성 14장, 키 149) 실제 처리 → `tools/eval_scan.score`로 정답 비교(IoU ≥ 0.7, 가구 ≥ 3) → PASS/FAIL. 앱의 '예시로 해 보기 → 사진 14장으로 3D'(`samples/index.json`의 `scans`)도 같은 사진을 쓴다.
 - `tools/make_synthetic.py` — 정답을 아는 합성 방 렌더러. `web/samples/`와 `tests/fixtures/`를 만든다.
 - `tools/eval_scan.py` — 켜 둔 서버로 정답 있는 사진 세트를 돌려 방 윤곽 IoU·가구 찾음을 잰다(실제 방 세트는 `.venv3d/report/testsets`, 로컬 전용).
 - `tests/` — `node --test tests/*.test.js`(기하·핀·공간·배치도·찍기 안내), `python tests/check_stitch.py`(이어 붙이기), `python tests/test_synthetic.py`(렌더러), `server/tests`(서버, `test_scan.py`는 GPU 없이).
@@ -28,3 +29,4 @@
 - 사용자 입력·AI 응답 문자열은 HTML에 넣을 때 `esc()`를 거친다.
 - 키·가중치·실제 집 사진은 커밋하지 않는다. 예시는 합성 방만 쓴다.
 - 새 파일에는 `Created: YYYY-MM-DD`를 남기고, 주석은 한국어로 "왜"를 적는다.
+- 개발 PC는 사용자가 게임에도 쓴다: GPU를 쓰는 시험(서버 켜기·check.bat·eval_scan)은 사용자가 괜찮다고 할 때만 짧게 돌리고 바로 끈다.

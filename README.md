@@ -11,6 +11,7 @@
 | | |
 | --- | --- |
 | **시작하기(실행 사이트)** | **https://wonsang03.github.io/ai-practice-assignments/Project/** — 내려받기 → `start.bat` → 내 PC 서버가 켜지면 바로 '앱 열기'·휴대폰 QR |
+| **잘 되는지 확인** | `Project/check.bat` 더블 클릭 → 설치·GPU·모델·서버를 보고 예시 사진 14장을 실제로 처리해 정답과 비교 → **PASS / FAIL** (휴대폰·방 사진 없이 약 1분). 또는 앱의 **예시로 해 보기 → 사진 14장으로 3D** · [잘 안 될 때](Project/README.md#잘-안-될-때) |
 | **영상·결과 한눈에** | https://wonsang03.github.io/ai-practice-assignments/Project/docs/demo/ (전체 영상 재생, 단계별 화면, 정답과 겹쳐 본 그림, 결과 표) · [mp4 받기](Project/docs/demo/demo.mp4) · [단계별 화면](Project/docs/demo/steps/) |
 | 정확도 | 정답이 있는 28세트 — 실제 방 14세트 방 윤곽 IoU **0.76**(가구 43% 찾음), 합성 방 14세트 **0.87**(89%) |
 | 설치 없이 둘러보기 | [예시 방 열기](https://wonsang03.github.io/ai-practice-assignments/Project/web/) (합성 방으로 배치도 보정·핀·3D, 360° 촬영) |
@@ -50,7 +51,7 @@ GitHub Pages는 `main` 브랜치의 저장소 맨 위(`/`)를 그대로 보여 �
 | Study-02 할 일 관리 | 없음 | `index.html` 더블 클릭 | [Study-02/README.md](Study-02/README.md) |
 | Study-03 퀴즈 게임 | 없음 | `index.html` 더블 클릭 | [Study-03/README.md](Study-03/README.md) |
 | Study-04 냉장고를 부탁해 | 파이썬 + BAZE API 키 | `pip install -r requirements.txt` 한 번 → `.env`에 키 입력 → `run.bat` 더블 클릭 | [Study-04/README.md](Study-04/README.md) |
-| Project 방로그 스캔 | 파이썬 3.10~3.13, NVIDIA GPU 권장, 디스크 약 15 GB | `Project/start.bat` 더블 클릭(처음 한 번 약 10 GB 설치) → PC 화면의 QR을 휴대폰으로 | [Project/README.md](Project/README.md) |
+| Project 방로그 스캔 | 파이썬 3.10~3.13, NVIDIA GPU 권장, 디스크 약 15 GB | `Project/start.bat` 더블 클릭(처음 한 번 약 10 GB 설치) → `check.bat`으로 PASS 확인 → PC 화면의 QR을 휴대폰으로 | [Project/README.md](Project/README.md) |
 
 - Study-04의 API 키는 `Study-04/.env`(내 PC) 또는 Streamlit Cloud의 Secrets(온라인)에만 넣습니다. `.env`는 `.gitignore`에 들어 있어 GitHub에 올라가지 않습니다.
 - 테스트는 폴더마다 있습니다: Study-01 `python browser_version/check_parity.py`, Study-03 `node tests/run.js`, Study-04 `python -m unittest discover -s tests -v`, Project `node --test tests/*.test.js` · `server`에서 `python -m unittest discover -s tests`.

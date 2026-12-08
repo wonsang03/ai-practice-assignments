@@ -303,6 +303,8 @@ main { max-width: 1180px; margin: 0 auto; padding: 18px 16px 72px; }
 .card__badge { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: #fff; font-size: .72rem; font-style: normal; font-weight: 800; vertical-align: 2px; }
 /* 서버(3D)가 없을 때도 누를 수는 있게 둔다: 누르면 무엇을 켜야 하는지 알려 준다 */
 .card.is-off { opacity: .55; box-shadow: none; }
+.sample-btn.is-off { opacity: .55; }
+.sample-btn--scan { border-color: var(--accent); }
 .card.is-off .card__badge { background: var(--muted); }
 .scan-box { margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: var(--accent-soft); border: 1px solid var(--accent); font-size: .93rem; max-width: 760px; }
 .scan-box.is-error { background: color-mix(in srgb, var(--bad) 10%, var(--panel)); border-color: var(--bad); }
