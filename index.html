@@ -133,13 +133,15 @@
         <span class="icon"><svg viewBox="0 0 24 24"><path d="M3 9l9-6 9 6v11H3z"/><path d="M3 9l9 5 9-5M12 14v6"/></svg></span>
         <div><h2>방로그 스캔</h2><p class="week">Project · 방 스캔 → 도면·가구 → 촬영 핀 → 3D</p></div>
       </div>
-      <p class="desc">방 가운데에서 휴대폰으로 360° 한 바퀴를 찍으면(또는 360° 사진을 올리면) 방 모서리와 가구를 찾아 도면을 그리고, 방 전체가 빠짐없이 담기는 촬영 자리(핀)를 계산해 사진을 입힌 3D로 보여 줍니다. AI(HorizonNet·BAZE)는 처음 추정만 하고, 파노라마와 도면에서 직접 보정합니다.</p>
-      <ul class="tags"><li>360° 이어 붙이기</li><li>방 구조 AI</li><li>도면 편집</li><li>촬영 핀 계산</li><li>three.js 3D</li></ul>
+      <p class="desc">휴대폰을 가로로 들고 안내대로 사진 12~16장을 찍으면 내 PC가 방을 3D(VGGT-1B)로 세워 위에서 본 배치도와 가구를 뽑고, 방 전체가 빠짐없이 담기는 촬영 자리(핀)를 계산해 실제 사진의 점 구름 3D로 보여 줍니다. 360° 촬영 방식도 있어요. AI 결과는 추정이라 도면에서 직접 고칠 수 있습니다. 실제 방 14세트에서 방 윤곽 IoU 0.76.</p>
+      <ul class="tags"><li>다중 시점 3D</li><li>안내 따라 찍기</li><li>배치도·가구 AI</li><li>촬영 핀 계산</li><li>three.js 3D</li></ul>
       <div class="actions">
-        <a class="btn primary" href="Project/web/">바로 실행</a>
+        <a class="btn primary" href="Project/">시작하기</a>
+        <a class="btn" href="Project/docs/demo/">영상·결과</a>
+        <a class="btn" href="Project/web/">예시 방</a>
         <a class="btn" href="https://github.com/wonsang03/ai-practice-assignments/tree/main/Project">설명서</a>
       </div>
-      <p class="note">예시 방(합성)으로 바로 해 볼 수 있어요. 휴대폰으로 열면 앱 안에서 360° 촬영도 됩니다. AI 자동 추정은 내 PC에서 AI 서버를 켜야 쓸 수 있어요.</p>
+      <p class="note">사진 여러 장 3D는 NVIDIA 그래픽카드가 있는 내 PC에서 <b>start.bat</b>을 켜야 해요. 시작하기 페이지가 내려받기부터 연결까지 안내합니다. 예시 방은 설치 없이 바로 됩니다.</p>
     </article>
   </section>
 

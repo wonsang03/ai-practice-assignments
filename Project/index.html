@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<!-- Created: 2026-12-08
+     방로그 스캔 '시작하기' 페이지 (GitHub Pages: /Project/).
+     왜 따로 두나: 사진 여러 장 3D는 NVIDIA GPU가 있는 내 PC에서 돌아서, 웹 주소 하나로 끝낼 수 없다.
+     그래서 이 페이지가 ① 내려받기 ② start.bat ③ 내 PC 서버가 켜졌는지(127.0.0.1:5005) 확인 → '앱 열기'까지 한 화면에서 이끈다.
+     서버 확인은 이 PC 안(127.0.0.1)에만 묻고, 다른 곳으로는 아무것도 보내지 않는다. -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>방로그 스캔 — 시작하기</title>
+<meta name="description" content="휴대폰 사진 12~16장으로 방 배치도·가구·촬영 자리·3D를 만드는 방로그 스캔을 내 PC에서 한 번에 실행합니다.">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f5f2; --panel: #ffffff; --ink: #141414; --muted: #6b6b6b; --line: #e2e0da; --soft: #efede8;
+    --accent: #f26b1d; --accent-ink: #ffffff; --accent-soft: rgba(242, 107, 29, 0.12);
+    --ok: #1f9d55; --ok-soft: rgba(31, 157, 85, 0.12); --warn: #b45309; --warn-soft: rgba(180, 83, 9, 0.12);
+    --radius: 16px; --shadow: 0 10px 30px rgba(20, 20, 20, 0.07);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #0f0f10; --panel: #19191b; --ink: #f1f0ec; --muted: #a2a09a; --line: #2c2c2f; --soft: #222225;
+      --accent-soft: rgba(242, 107, 29, 0.18); --ok: #4cc77f; --ok-soft: rgba(76, 199, 127, 0.15);
+      --warn: #f0a94a; --warn-soft: rgba(240, 169, 74, 0.15); --shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.6;
+    font-family: "Pretendard Variable", Pretendard, "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 28px 18px 64px; }
+  a { color: var(--accent); }
+  .crumb { font-size: 14px; color: var(--muted); text-decoration: none; }
+  .brand { display: flex; align-items: center; gap: 8px; margin: 14px 0 4px; font-weight: 800; font-size: 15px; }
+  .brand i { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); display: inline-block; }
+  h1 { font-size: clamp(26px, 4.4vw, 38px); line-height: 1.25; letter-spacing: -0.02em; margin: 0 0 10px; }
+  .lead { color: var(--muted); margin: 0 0 22px; max-width: 720px; }
+  .hero { display: grid; grid-template-columns: 1.05fr 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 860px) { .hero { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; }
+  .media img { width: 100%; display: block; border-radius: 10px; border: 1px solid var(--line); }
+  .media p { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+
+  /* 내 PC 서버 상태 */
+  .status { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: 12px; background: var(--soft); margin-bottom: 16px; }
+  .status .dot { flex: none; width: 14px; height: 14px; border-radius: 50%; margin-top: 5px; background: #9a9a9a; }
+  .status[data-state="checking"] .dot { animation: blink 1s infinite alternate; }
+  .status[data-state="on"] { background: var(--ok-soft); }
+  .status[data-state="on"] .dot { background: var(--ok); box-shadow: 0 0 0 4px var(--ok-soft); }
+  .status[data-state="partial"] { background: var(--warn-soft); }
+  .status[data-state="partial"] .dot { background: var(--warn); }
+  @keyframes blink { from { opacity: 0.25; } to { opacity: 1; } }
+  .status b { display: block; }
+  .status span { font-size: 14px; color: var(--muted); }
+  .open { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 11px 16px; border-radius: 12px; font-weight: 700; font-size: 15px;
+    text-decoration: none; border: 1px solid var(--line); color: var(--ink); background: var(--panel); cursor: pointer; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn[aria-disabled="true"] { opacity: 0.45; pointer-events: none; }
+  .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  ol.steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+  ol.steps > li { counter-increment: s; position: relative; padding: 0 0 16px 44px; }
+  ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%;
+    display: grid; place-items: center; font-weight: 800; background: var(--accent-soft); color: var(--accent); }
+  ol.steps > li.done::before { content: "✓"; background: var(--ok-soft); color: var(--ok); }
+  ol.steps b { display: block; }
+  ol.steps p { margin: 2px 0 6px; font-size: 14px; color: var(--muted); }
+  code { background: var(--soft); padding: 1px 6px; border-radius: 6px; font-size: 0.92em; word-break: break-all; }
+  .note { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+  .phone { display: none; }
+  .is-phone .phone { display: block; }
+
+  h2 { font-size: 20px; margin: 40px 0 12px; letter-spacing: -0.01em; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .cards .panel { padding: 16px; }
+  .cards h3 { margin: 0 0 4px; font-size: 16px; }
+  .cards p { margin: 0 0 10px; font-size: 14px; color: var(--muted); }
+  .stat { font-size: 30px; font-weight: 800; line-height: 1.1; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+  footer { margin-top: 44px; font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <a class="crumb" href="../">← 과제 모음</a>
+  <div class="brand"><i></i>방로그 스캔</div>
+  <h1>휴대폰 사진 12~16장으로<br>방 배치도·촬영 자리·3D</h1>
+  <p class="lead">휴대폰을 가로로 들고 화면 안내대로 찍으면, 내 PC가 방을 3D로 세워 위에서 본 배치도와 가구를 뽑고 방이 빠짐없이 담기는 촬영 자리(핀)를 알려 줍니다.
+    3D는 그래픽카드(GPU)가 있는 <b>내 PC</b>에서 만들어서, 아래 순서대로 한 번 켜 두면 됩니다.</p>
+
+  <section class="hero">
+    <div class="panel">
+      <div class="status" id="status" data-state="checking" role="status" aria-live="polite">
+        <span class="dot" aria-hidden="true"></span>
+        <div><b id="st-title">내 PC 서버 확인 중…</b><span id="st-sub">이 PC의 127.0.0.1:5005에 방로그 스캔이 켜져 있는지 봐요.</span></div>
+      </div>
+      <div class="open">
+        <a class="btn" id="open-app" href="http://127.0.0.1:5005/">앱 열기 (내 PC)</a>
+        <a class="btn" id="open-qr" href="http://127.0.0.1:5005/qr">휴대폰으로 열기 (QR)</a>
+        <button class="btn" id="recheck" type="button">다시 확인</button>
+      </div>
+
+      <ol class="steps">
+        <li id="step-dl">
+          <b>내려받기</b>
+          <p>저장소 전체 ZIP(약 20 MB)을 받아 압축을 풉니다.</p>
+          <a class="btn" href="https://github.com/wonsang03/ai-practice-assignments/archive/refs/heads/main.zip">ZIP 내려받기</a>
+        </li>
+        <li id="step-run">
+          <b><code>Project</code> 폴더의 <code>start.bat</code> 더블 클릭</b>
+          <p>압축을 푼 폴더 → <code>ai-practice-assignments-main</code> → <code>Project</code> 안에 있어요. 보안 경고 창이 뜨면 <b style="display:inline">실행</b>(또는 추가 정보 → 실행)을 누르세요.</p>
+          <p>처음 한 번은 필요한 것을 알아서 설치해요(약 10 GB, 20~40분). 두 번째부터는 바로 켜져요.</p>
+        </li>
+        <li id="step-open">
+          <b>앱 열기</b>
+          <p>켜지면 이 페이지의 불이 초록색으로 바뀌어요(저절로 다시 확인). 위 <b style="display:inline">앱 열기</b>를 누르거나, <b style="display:inline">QR</b>을 휴대폰 카메라로 찍으면 휴대폰에서 바로 찍을 수 있어요.</p>
+        </li>
+      </ol>
+      <p class="note" id="lna-note">브라우저가 "이 기기의 다른 앱·서비스에 접근" 허락을 물으면 <b>허용</b>을 눌러야 불이 바뀌어요. 막아 두었어도 서버가 켜져 있으면 <b>앱 열기</b>는 됩니다.</p>
+      <p class="note phone"><b>휴대폰으로 보고 있다면:</b> PC에서 위 순서대로 켠 뒤 PC 화면에 뜬 QR을 이 휴대폰으로 찍으세요. 설치 없이 둘러보기는 아래 <b>예시 방</b>.</p>
+    </div>
+
+    <div class="panel media">
+      <img src="docs/demo/demo.gif" alt="사용법 영상: 공간 고르기 → 안내 따라 사진 14장 → PC가 배치도 만들기 → 촬영 핀 → 3D (합성 방, 빨리 감기)" width="600" height="375">
+      <p>합성 원룸 사진 14장을 넣은 실제 앱 화면(빨리 감기). <a href="docs/demo/">전체 영상·결과 보기 →</a></p>
+    </div>
+  </section>
+
+  <h2>준비물</h2>
+  <div class="panel" style="padding:4px 8px">
+    <table>
+      <tr><th>운영체제</th><td>Windows 10/11 (macOS·Linux는 <a href="https://github.com/wonsang03/ai-practice-assignments/tree/main/Project#0-내려받아-바로-실행-windows-한-번에">README의 수동 설치</a>)</td></tr>
+      <tr><th>파이썬</th><td>3.10~3.13 (<a href="https://www.python.org/downloads/">python.org</a>에서 설치할 때 "Add python.exe to PATH" 체크). 없으면 start.bat이 알려 줘요</td></tr>
+      <tr><th>그래픽카드</th><td>NVIDIA 8 GB 권장 — 사진 14~16장에 약 1분. 없으면 CPU로 돌지만 훨씬 느려요</td></tr>
+      <tr><th>디스크</th><td>약 15 GB</td></tr>
+      <tr><th>휴대폰</th><td>PC와 같은 시간에 켜 두기. 휴대폰용 주소는 켤 때마다 바뀌고 QR도 새로 떠요</td></tr>
+      <tr><th>가구 이름(선택)</th><td><code>Project</code> → <code>server</code> → <code>.env</code> 파일에 BAZE 키를 넣으면 침대·책상… 이름을 AI가 붙여요. 없어도 배치도·가구 덩어리·3D는 다 돼요</td></tr>
+    </table>
+  </div>
+
+  <h2>둘러보기</h2>
+  <div class="cards">
+    <div class="panel"><h3>결과 한눈에</h3><div class="stat">0.76</div><p>실제 방 14세트 방 윤곽 IoU(1 = 정답과 완전히 겹침), 합성 방 0.87. 영상·단계 화면·정답과 겹쳐 본 그림.</p><a class="btn" href="docs/demo/">결과·영상 보기</a></div>
+    <div class="panel"><h3>예시 방 (설치 없음)</h3><p>브라우저만으로 합성 예시 방의 배치도 보정·촬영 핀·3D를 해 볼 수 있어요. 360° 촬영도 브라우저에서 돼요.</p><a class="btn" href="web/">예시 방 열기</a></div>
+    <div class="panel"><h3>설명서·코드</h3><p>어떻게 계산하는지, 검증, 한계, 파일 구성.</p><a class="btn" href="https://github.com/wonsang03/ai-practice-assignments/tree/main/Project">GitHub README</a></div>
+  </div>
+
+  <footer>사진은 내 PC가 처리해요(가구 이름을 붙일 때만 BAZE AI에 사진 일부를 보냄, 키를 넣은 경우). 이 페이지는 이 PC 안의 127.0.0.1:5005에만 상태를 물어요.
+    · 3D: VGGT-1B(Meta) · 가구 모양: SAM2.1(Meta) · 360° 방 모서리: HorizonNet</footer>
+</main>
+<script>
+  // 내 PC 서버(start.bat → server/serve.py) 확인. https(Pages)에서 http://127.0.0.1 로 묻는 것은 브라우저가 허용한다(이 PC 안).
+  const SERVER = "http://127.0.0.1:5005";
+  const $ = (id) => document.getElementById(id);
+  const isPhone = matchMedia("(pointer: coarse)").matches && !matchMedia("(min-width: 900px)").matches;
+  if (isPhone) document.body.classList.add("is-phone");
+  let timer = null, state = "checking";
+
+  function show(next, title, sub) {
+    state = next;
+    $("status").dataset.state = next;
+    $("st-title").textContent = title;
+    $("st-sub").textContent = sub;
+    const on = next === "on" || next === "partial";
+    // PC에서는 늘 누를 수 있게 둔다(브라우저가 상태 확인을 막아도 서버가 켜져 있으면 열린다). 켜진 게 확인되면 주황 버튼으로.
+    // 휴대폰의 127.0.0.1은 휴대폰 자신이라 열어도 소용없어 막는다.
+    $("open-app").setAttribute("aria-disabled", String(isPhone));
+    $("open-qr").setAttribute("aria-disabled", String(isPhone));
+    $("open-app").classList.toggle("primary", on);
+    $("step-run").classList.toggle("done", on);
+    $("step-dl").classList.toggle("done", on);
+  }
+
+  async function check() {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 2500);
+    try {
+      const r = await fetch(SERVER + "/api/health", { signal: ctl.signal, cache: "no-store" });
+      const h = await r.json();
+      if (h.scan) {
+        const dev = h.scanDevice === "cuda" ? "NVIDIA GPU" : "CPU(느림)";
+        show("on", "내 PC에서 방로그 스캔이 켜져 있어요", `사진 여러 장 3D: 켜짐 (${dev}). 앱 열기 또는 QR로 휴대폰에서 시작하세요.`);
+      } else {
+        show("partial", "AI 서버는 켜져 있지만 사진 여러 장 3D가 꺼져 있어요",
+          "run_server.bat(360° 전용)으로 켰다면 끄고 Project 폴더의 start.bat으로 다시 켜세요. 360° 방식은 지금도 쓸 수 있어요.");
+      }
+    } catch (e) {
+      show("off", isPhone ? "휴대폰에서는 확인할 수 없어요" : "아직 꺼져 있어요",
+        isPhone ? "PC에서 start.bat을 켠 뒤 PC 화면의 QR을 찍으세요." : "아래 순서대로 start.bat을 켜면 몇 초 안에 저절로 초록불이 돼요.");
+    } finally {
+      clearTimeout(t);
+    }
+    schedule();
+  }
+
+  function schedule() {
+    clearTimeout(timer);
+    if (isPhone || document.hidden) return;          // 휴대폰은 127.0.0.1이 자기 자신이라 의미가 없다
+    timer = setTimeout(check, state === "on" ? 15000 : 4000);
+  }
+
+  $("recheck").addEventListener("click", () => { show("checking", "내 PC 서버 확인 중…", "127.0.0.1:5005에 묻는 중이에요."); check(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); else clearTimeout(timer); });
+  check();
+</script>
+</body>
+</html>

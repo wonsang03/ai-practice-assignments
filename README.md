@@ -2,6 +2,22 @@
 
 2026년 2학기 인공지능활용실습 과제 모음입니다. 과제마다 하위 폴더로 나뉘어 있고, 폴더마다 자세한 사용 설명서(README)가 있습니다.
 
+## 프로젝트: 방로그 스캔 — 휴대폰 사진으로 방 배치도·촬영 자리·3D
+
+휴대폰을 가로로 들고 안내대로 사진 12~16장을 찍으면, 내 PC가 방을 3D(VGGT-1B)로 세워 위에서 본 배치도와 가구를 뽑고, 방이 빠짐없이 담기는 촬영 자리(핀)와 3D를 보여 줍니다.
+
+![사용법 영상 — 공간 고르기 → 안내 따라 사진 14장 → PC가 배치도 만들기 → 촬영 핀 → 3D (합성 방, 빨리 감기)](Project/docs/demo/demo.gif)
+
+| | |
+| --- | --- |
+| **시작하기(실행 사이트)** | **https://wonsang03.github.io/ai-practice-assignments/Project/** — 내려받기 → `start.bat` → 내 PC 서버가 켜지면 바로 '앱 열기'·휴대폰 QR |
+| **영상·결과 한눈에** | https://wonsang03.github.io/ai-practice-assignments/Project/docs/demo/ (전체 영상 재생, 단계별 화면, 정답과 겹쳐 본 그림, 결과 표) · [mp4 받기](Project/docs/demo/demo.mp4) · [단계별 화면](Project/docs/demo/steps/) |
+| 정확도 | 정답이 있는 28세트 — 실제 방 14세트 방 윤곽 IoU **0.76**(가구 43% 찾음), 합성 방 14세트 **0.87**(89%) |
+| 설치 없이 둘러보기 | [예시 방 열기](https://wonsang03.github.io/ai-practice-assignments/Project/web/) (합성 방으로 배치도 보정·핀·3D, 360° 촬영) |
+| 설명서 | [Project/README.md](Project/README.md) |
+
+<img src="Project/docs/demo/results_plans.png" alt="정답(회색 점선)과 앱이 뽑은 방 윤곽(파랑)·가구(주황)를 겹친 그림 8개 — 합성 4곳, 실제 방 4곳" width="100%">
+
 ## 온라인으로 바로 해 보기 (설치 없음)
 
 **과제 모음 페이지: https://wonsang03.github.io/ai-practice-assignments/**
@@ -12,6 +28,7 @@
 | Study-02 할 일 관리 | [열기](https://wonsang03.github.io/ai-practice-assignments/Study-02/) | 기록은 내 브라우저에만 저장 |
 | Study-03 정보처리기사 퀴즈 | [열기](https://wonsang03.github.io/ai-practice-assignments/Study-03/) | 선생님 모드 예시: [보고서](https://wonsang03.github.io/ai-practice-assignments/Study-03/teacher_report.html) (시연용 가상 데이터) |
 | Study-04 냉장고를 부탁해 | 과제 모음 페이지의 카드 | API 키가 필요해 Streamlit Community Cloud에 따로 배포, 접속 비밀번호 필요 ([배포 방법](Study-04/README.md#6-인터넷에-올리기-streamlit-community-cloud)) |
+| Project 방로그 스캔 | [시작하기](https://wonsang03.github.io/ai-practice-assignments/Project/) · [예시 방](https://wonsang03.github.io/ai-practice-assignments/Project/web/) | 사진 여러 장 3D는 NVIDIA GPU가 있는 내 PC에서 `start.bat`을 켜야 함(시작하기 페이지가 안내·연결). 예시 방·360°는 설치 없이 |
 
 GitHub Pages는 `main` 브랜치의 저장소 맨 위(`/`)를 그대로 보여 줍니다. 첫 화면은 [`index.html`](index.html)입니다.
 
@@ -23,6 +40,7 @@ GitHub Pages는 `main` 브랜치의 저장소 맨 위(`/`)를 그대로 보여 �
 | [`Study-02/`](Study-02/) | 04. 개인용 할 일 관리 애플리케이션 (순수 HTML·CSS·JS) |
 | [`Study-03/`](Study-03/) | 07~09. 정보처리기사 퀴즈 게임 (할루시네이션 검증 가이드라인, 스피드 모드·힌트, 통계·프로필, 커스텀 명령어·선생님 모드) |
 | [`Study-04/`](Study-04/) | 11~12. 냉장고를 부탁해 — BAZE API 게이트웨이로 냉장고 사진 재료 인식 + 레시피 추천 (Streamlit, 1·2단계 구현 · 3단계 PRD) |
+| [`Project/`](Project/) | 방로그 스캔 — 휴대폰 사진 여러 장 → 3D(VGGT-1B) → 배치도·가구 → 촬영 핀 → 3D (웹앱 + PC 서버, 360° 방식 포함) |
 
 ## 내 PC에서 실행하기
 
@@ -32,6 +50,7 @@ GitHub Pages는 `main` 브랜치의 저장소 맨 위(`/`)를 그대로 보여 �
 | Study-02 할 일 관리 | 없음 | `index.html` 더블 클릭 | [Study-02/README.md](Study-02/README.md) |
 | Study-03 퀴즈 게임 | 없음 | `index.html` 더블 클릭 | [Study-03/README.md](Study-03/README.md) |
 | Study-04 냉장고를 부탁해 | 파이썬 + BAZE API 키 | `pip install -r requirements.txt` 한 번 → `.env`에 키 입력 → `run.bat` 더블 클릭 | [Study-04/README.md](Study-04/README.md) |
+| Project 방로그 스캔 | 파이썬 3.10~3.13, NVIDIA GPU 권장, 디스크 약 15 GB | `Project/start.bat` 더블 클릭(처음 한 번 약 10 GB 설치) → PC 화면의 QR을 휴대폰으로 | [Project/README.md](Project/README.md) |
 
 - Study-04의 API 키는 `Study-04/.env`(내 PC) 또는 Streamlit Cloud의 Secrets(온라인)에만 넣습니다. `.env`는 `.gitignore`에 들어 있어 GitHub에 올라가지 않습니다.
-- 테스트는 폴더마다 있습니다: Study-01 `python browser_version/check_parity.py`, Study-03 `node tests/run.js`, Study-04 `python -m unittest discover -s tests -v`.
+- 테스트는 폴더마다 있습니다: Study-01 `python browser_version/check_parity.py`, Study-03 `node tests/run.js`, Study-04 `python -m unittest discover -s tests -v`, Project `node --test tests/*.test.js` · `server`에서 `python -m unittest discover -s tests`.

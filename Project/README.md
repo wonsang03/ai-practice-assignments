@@ -2,14 +2,36 @@
 
 > 인공지능활용실습 프로젝트 · 휴먼컴퓨터인터페이스 [방로그](https://wonsang03.github.io/banglog/)의 후속 구현
 >
-> **내려받아 실행: `Project/start.bat` 더블 클릭**(아래 0장) · 설치 없이 둘러보기: https://wonsang03.github.io/ai-practice-assignments/Project/web/
+> **시작하기(실행 사이트): https://wonsang03.github.io/ai-practice-assignments/Project/** — 내려받기 → `start.bat` 더블 클릭 → 내 PC 서버가 켜지면 '앱 열기'·휴대폰 QR (아래 0장)
+>
+> 설치 없이 둘러보기(예시 방): https://wonsang03.github.io/ai-practice-assignments/Project/web/
 
 방로그(07)는 "방을 찍으면 도면을 만들고, 찍기 좋은 자리에 핀을 꽂아 준다"는 흐름을 보여 줬지만, 방 스캔·도면·핀 위치는 **미리 정해 둔 모의 값**이었습니다.
 이 프로젝트는 그 부분을 **실제로 계산**합니다.
 
 ![사용법 영상 — 공간 고르기 → 안내 따라 사진 14장 → PC가 배치도 만들기 → 핀 → 3D (기다리는 구간은 빨리 감기, 합성 방)](docs/demo/demo.gif)
 
-**[전체 영상(mp4)](docs/demo/demo.mp4)** · **[결과 한눈에 보기(웹 페이지)](https://wonsang03.github.io/ai-practice-assignments/Project/docs/demo/)** · [단계별 화면](docs/demo/steps/)
+**[전체 영상 보기(2분, 소리 없음)](https://wonsang03.github.io/ai-practice-assignments/Project/docs/demo/)** — 결과 한눈에 페이지에서 바로 재생 · [mp4 받기](https://github.com/wonsang03/ai-practice-assignments/raw/main/Project/docs/demo/demo.mp4) · [단계별 화면 아래](#사용-순서-화면으로)
+
+### 사용 순서 (화면으로)
+
+<table>
+<tr>
+<td width="33%"><img src="docs/demo/steps/01-공간-카드.png" alt="공간 카드"><br><b>1.</b> 공간을 고르고 '사진 여러 장으로 찍기'</td>
+<td width="33%"><img src="docs/demo/steps/02-찍기-안내.png" alt="찍기 안내"><br><b>2.</b> 휴대폰을 가로로, 화면 안내대로 찍기</td>
+<td width="33%"><img src="docs/demo/steps/03-확인-지도.png" alt="확인 지도"><br><b>3.</b> 6장째부터 PC가 확인 — 빨간 벽은 아직 안 찍힘, ★은 다음 자리</td>
+</tr>
+<tr>
+<td><img src="docs/demo/steps/04-만드는-중.png" alt="만드는 중"><br><b>4.</b> 다 찍으면 PC가 3D를 만듦(약 1분)</td>
+<td><img src="docs/demo/steps/05-배치도.png" alt="배치도"><br><b>5.</b> 위에서 본 배치도·가구(추정) — 끌어서 고침</td>
+<td><img src="docs/demo/steps/06-핀.png" alt="촬영 핀"><br><b>6.</b> 빠짐없이 담기는 촬영 자리(핀)</td>
+</tr>
+<tr>
+<td><img src="docs/demo/steps/07-핀-미리보기.png" alt="핀 미리보기"><br><b>7.</b> 핀을 누르면 그 자리에서 찍힐 모습</td>
+<td><img src="docs/demo/steps/08-3D.png" alt="3D"><br><b>8.</b> 3D — 실제 사진의 점 구름 + 가구 상자</td>
+<td><img src="docs/demo/steps/09-3D-핀-시점.png" alt="3D 핀 시점"><br><b>9.</b> 3D에서 핀 시점으로 보기</td>
+</tr>
+</table>
 
 ## 한눈에
 
@@ -42,7 +64,8 @@ AI 결과는 모두 **추정**이고 직접 고칠 수 있습니다. PC 서버 �
 
 ## 0. 내려받아 바로 실행 (Windows, 한 번에)
 
-1. 이 저장소를 내려받습니다: GitHub **Code → Download ZIP** 후 압축 풀기(또는 `git clone`).
+0. (편하게) **[시작하기 페이지](https://wonsang03.github.io/ai-practice-assignments/Project/)** 를 PC에서 열어 두면 아래 순서를 안내하고, 서버가 켜졌는지 저절로 확인해 초록불과 **앱 열기**·**QR** 버튼을 보여 줍니다(브라우저가 "이 기기의 다른 앱에 접근" 허락을 물으면 허용).
+1. 이 저장소를 내려받습니다: 시작하기 페이지의 **ZIP 내려받기**(약 20 MB) 또는 GitHub **Code → Download ZIP** 후 압축 풀기(또는 `git clone`).
 2. **`Project/start.bat`을 더블 클릭**합니다. 끝입니다.
    - **처음 한 번**은 필요한 것을 알아서 설치합니다(약 10 GB, 인터넷 속도에 따라 20~40분): 파이썬 가상환경 `server/.venv3d` →
      그래픽카드에 맞는 PyTorch(NVIDIA면 CUDA, 없으면 CPU) → 패키지 → VGGT·SAM2 코드(고정 커밋) → 모델 가중치(VGGT-1B 약 7 GB, SAM2.1-small, HorizonNet).
@@ -281,6 +304,7 @@ AI 서버를 Hugging Face Spaces(Docker, 무료 CPU)에 올리면 GitHub Pages �
 
 ```
 Project/
+├─ index.html              시작하기 페이지(Pages /Project/): 내려받기 → start.bat → 내 PC 서버 확인 → 앱 열기·QR
 ├─ start.bat               내려받아 더블 클릭: 설치(처음 한 번) → PC 서버 → 휴대폰 QR
 ├─ docs/DESIGN.md          좌표·데이터·API 약속 (모든 모듈 공통)
 ├─ docs/demo/              사용 영상(demo.mp4·gif), 단계 화면, 결과 그림, 결과 한눈에 페이지

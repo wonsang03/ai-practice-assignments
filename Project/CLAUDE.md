@@ -4,6 +4,7 @@
 
 ## 구조
 
+- `index.html`(2026-12-08) — Pages `/Project/` 시작하기 페이지. 127.0.0.1:5005 `/api/health`로 내 PC 서버를 확인해 앱 열기·QR로 잇는다. `docs/demo/` — 사용 영상·단계 화면·결과 페이지(`tools/record_demo.py`, `tools/scan_report.py`가 만듦).
 - `docs/DESIGN.md` — **모든 모듈이 따르는 약속**(파노라마·세계 좌표, 방 데이터 `banglog-room` v1, 핀 형식, 촬영 카메라 규칙, AI API). 좌표나 형식을 바꾸면 web·server·tools·tests를 함께 고친다.
 - `web/` — 정적 웹앱(빌드 없음, GitHub Pages). `index.html` + `css/app.css` + `js/`
   - `geometry.js`, `pin-guide.js`, `pins.js`, `spaces.js`, `home-layout.js`, `stitch.js` — 화면과 무관한 계산(UMD: 브라우저 전역 + Node `require`). 테스트 대상.
