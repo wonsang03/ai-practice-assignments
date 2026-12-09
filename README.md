@@ -6,13 +6,13 @@
 
 휴대폰을 가로로 들고 안내대로 사진 12~16장을 찍으면, 내 PC가 방을 3D(VGGT-1B)로 세워 위에서 본 배치도와 가구를 뽑고, 방이 빠짐없이 담기는 촬영 자리(핀)와 3D를 보여 줍니다.
 
-![사용법 영상 — 공간 고르기 → 안내 따라 사진 14장 → PC가 배치도 만들기 → 촬영 핀 → 3D (합성 방, 빨리 감기)](Project/docs/demo/demo.gif)
+![사용법 미리보기(6배 빨리 감음) — 공간 고르기 → 안내 따라 사진 14장 → PC가 배치도 만들기 → 촬영 핀 → 3D (합성 방)](Project/docs/demo/demo.gif)
 
 | | |
 | --- | --- |
 | **시작하기(실행 사이트)** | **https://wonsang03.github.io/ai-practice-assignments/Project/** — 내려받기 → `start.bat` → 내 PC 서버가 켜지면 바로 '앱 열기'·휴대폰 QR |
 | **잘 되는지 확인** | `Project/check.bat` 더블 클릭 → 설치·GPU·모델·서버를 보고 예시 사진 14장을 실제로 처리해 정답과 비교 → **PASS / FAIL** (휴대폰·방 사진 없이 약 1분). 또는 앱의 **예시로 해 보기 → 사진 14장으로 3D** · [잘 안 될 때](Project/README.md#잘-안-될-때) |
-| **영상·결과 한눈에** | https://wonsang03.github.io/ai-practice-assignments/Project/docs/demo/ (전체 영상 재생, 단계별 화면, 정답과 겹쳐 본 그림, 결과 표) · [mp4 받기](Project/docs/demo/demo.mp4) · [단계별 화면](Project/docs/demo/steps/) |
+| **영상·결과 한눈에** | https://wonsang03.github.io/ai-practice-assignments/Project/docs/demo/ (자막으로 설명하는 따라 하기 영상 약 8분 — 단계별로 골라 보기·속도 조절, 단계별 화면, 정답과 겹쳐 본 그림, 결과 표) · [mp4 받기](Project/docs/demo/demo.mp4) · [단계별 화면](Project/docs/demo/steps/) |
 | 정확도 | 정답이 있는 28세트 — 실제 방 14세트 방 윤곽 IoU **0.76**(가구 43% 찾음), 합성 방 14세트 **0.87**(89%) |
 | 설치 없이 둘러보기 | [예시 방 열기](https://wonsang03.github.io/ai-practice-assignments/Project/web/) (합성 방으로 배치도 보정·핀·3D, 360° 촬영) |
 | 설명서 | [Project/README.md](Project/README.md) |

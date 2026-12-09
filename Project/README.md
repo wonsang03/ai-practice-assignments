@@ -11,9 +11,9 @@
 방로그(07)는 "방을 찍으면 도면을 만들고, 찍기 좋은 자리에 핀을 꽂아 준다"는 흐름을 보여 줬지만, 방 스캔·도면·핀 위치는 **미리 정해 둔 모의 값**이었습니다.
 이 프로젝트는 그 부분을 **실제로 계산**합니다.
 
-![사용법 영상 — 공간 고르기 → 안내 따라 사진 14장 → PC가 배치도 만들기 → 핀 → 3D (기다리는 구간은 빨리 감기, 합성 방)](docs/demo/demo.gif)
+![사용법 미리보기(6배 빨리 감음) — 공간 고르기 → 안내 따라 사진 14장 → PC가 배치도 만들기 → 핀 → 3D (합성 방)](docs/demo/demo.gif)
 
-**[전체 영상 보기(2분, 소리 없음)](https://wonsang03.github.io/ai-practice-assignments/Project/docs/demo/)** — 결과 한눈에 페이지에서 바로 재생 · [mp4 받기](https://github.com/wonsang03/ai-practice-assignments/raw/main/Project/docs/demo/demo.mp4) · [단계별 화면 아래](#사용-순서-화면으로)
+**[따라 하기 영상 보기(약 8분, 자막 설명, 소리 없음)](https://wonsang03.github.io/ai-practice-assignments/Project/docs/demo/)** — 화면마다 자막으로 무엇을 누르고 어떻게 찍는지 설명합니다. 단계 버튼으로 원하는 곳부터 보고, 0.75~1.5배로 속도를 바꿀 수 있어요(PC가 처리하는 기다림만 빨리 감음) · [mp4 받기](https://github.com/wonsang03/ai-practice-assignments/raw/main/Project/docs/demo/demo.mp4) · [단계별 화면 아래](#사용-순서-화면으로)
 
 ### 사용 순서 (화면으로)
 
