@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <!--
+    ▼ 검색·공유 미리보기용 머리말 (SEO / Open Graph)
+      카카오톡·슬랙·페이스북의 링크 미리보기는 자바스크립트를 실행하지 않아서 이 부분만은 HTML에 직접 적습니다.
+      js/content.js의 이름·포지셔닝을 바꾸면 여기 title·description·og:* 도 같이 바꾸세요.
+      (node --test 가 content.js와 맞는지 검사합니다)
+  -->
+  <title>윤가온 | 이커머스·앱 메타·구글 퍼포먼스 마케터 — 평균 ROAS 2.6배를 만든 7년차</title>
+  <meta name="description" content="측정부터 바로잡고 2주 단위 실험으로 증명하는 7년차 퍼포먼스 마케터 윤가온(가상의 예시 인물)의 포트폴리오. ROAS 180% → 420%, CPA −41%, 누적 운영 광고비 38억 원.">
+  <link rel="canonical" href="https://wonsang03.github.io/ai-practice-assignments/Web-02/">
+  <meta property="og:type" content="profile">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:site_name" content="윤가온 포트폴리오">
+  <meta property="og:title" content="윤가온 | 이커머스·앱 메타·구글 퍼포먼스 마케터 — 평균 ROAS 2.6배를 만든 7년차">
+  <meta property="og:description" content="ROAS 180% → 420%, CPA −41%, 누적 운영 광고비 38억 원. 30초 안에 보는 성과 중심 포트폴리오 (가상의 예시 인물).">
+  <meta property="og:url" content="https://wonsang03.github.io/ai-practice-assignments/Web-02/">
+  <meta property="og:image" content="https://wonsang03.github.io/ai-practice-assignments/Web-02/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="윤가온 — 평균 ROAS 2.6배, CPA −41%, 운영 광고비 38억 원">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- ▲ 여기까지 -->
+  <meta name="theme-color" content="#0f1b3d">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f1b3d'/%3E%3Cpath d='M7 22l6-7 4 4 8-9' fill='none' stroke='%23ff8a6b' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <!-- 글꼴: Pretendard 1.3.9, 화면에 쓰인 글자만 내려받는 동적 서브셋. 인터넷이 없으면 시스템 글꼴로 보입니다. -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="application/ld+json" id="ld-json"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+
+  <header class="site-header" id="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#hero-introduction"><span class="brand-name" data-bind="person.name">윤가온</span><span class="example-chip" title="가상의 예시 인물입니다">예시</span></a>
+      <button type="button" class="menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="site-nav">
+        <span class="menu-bars" aria-hidden="true"></span><span class="visually-hidden">메뉴</span>
+      </button>
+      <nav class="site-nav" id="site-nav" aria-label="페이지 안 이동">
+        <ul>
+          <li><a href="#performance-metrics">성과</a></li>
+          <li><a href="#case-studies">케이스</a></li>
+          <li><a href="#skills-tools">스킬</a></li>
+          <li><a href="#about">소개</a></li>
+          <li><a href="#contact">연락</a></li>
+        </ul>
+      </nav>
+      <a class="btn btn-cta header-cta" href="#contact" data-cta="header">프로젝트 문의</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- 1. Hero (0–5초): 한 줄 포지셔닝 + 대표 성과 3개 + CTA 2개 + Before/After 차트 -->
+    <section class="sec sec-hero" id="hero-introduction" aria-labelledby="hero-title">
+      <div class="wrap hero-grid">
+        <div class="hero-text">
+          <p class="eyebrow"><span data-bind="person.name"></span> · <span data-bind="person.jobTitle"></span></p>
+          <h1 id="hero-title"></h1>
+          <p class="hero-summary" id="hero-summary"></p>
+          <ul class="kpis" id="hero-kpis"></ul>
+          <div class="hero-ctas">
+            <a class="btn btn-cta btn-lg" href="#contact" id="cta-contact" data-cta="hero">프로젝트 문의하기</a>
+            <a class="btn btn-ghost btn-lg" href="assets/resume-ko.pdf" id="cta-resume" data-resume="ko" download>이력서 PDF</a>
+          </div>
+          <p class="availability"><span class="dot" aria-hidden="true"></span><span data-bind="person.availability"></span></p>
+        </div>
+        <figure class="hero-chart card-dark" id="hero-chart-card">
+          <figcaption>
+            <h2 class="chart-title" id="hero-chart-title"></h2>
+            <p class="chart-note" id="hero-chart-note"></p>
+          </figcaption>
+          <div class="legend" aria-hidden="true">
+            <span class="legend-item"><span class="swatch swatch-before"></span>Before</span>
+            <span class="legend-item"><span class="swatch swatch-after"></span>After</span>
+          </div>
+          <div class="chart" id="hero-chart"></div>
+          <button type="button" class="link-btn chart-table-toggle" aria-expanded="false" aria-controls="hero-chart-table">표로 보기</button>
+          <div class="chart-table" id="hero-chart-table" hidden></div>
+        </figure>
+      </div>
+    </section>
+
+    <!-- 2. Proof Bar (5–10초): 업종·집행 예산·경력 -->
+    <section class="sec sec-proof" id="proof-bar" aria-labelledby="proof-title">
+      <div class="wrap proof-inner">
+        <h2 class="proof-title" id="proof-title"></h2>
+        <ul class="industries" id="proof-industries"></ul>
+        <dl class="proof-stats" id="proof-stats"></dl>
+      </div>
+    </section>
+
+    <!-- 3. 성과 지표: 프로젝트 수 대신 지난 3년 성과 리스트 -->
+    <section class="sec sec-metrics" id="performance-metrics" aria-labelledby="metrics-title">
+      <div class="wrap">
+        <p class="sec-kicker">Performance</p>
+        <h2 class="sec-title" id="metrics-title"></h2>
+        <p class="sec-intro" id="metrics-intro"></p>
+        <ul class="tiles" id="metrics-tiles"></ul>
+        <h3 class="sub-title">지난 3년 성과</h3>
+        <ol class="years" id="metrics-years"></ol>
+      </div>
+    </section>
+
+    <!-- 4. 케이스 스터디 (10–25초): 카드 + 필터 + STARL 상세 -->
+    <section class="sec sec-cases" id="case-studies" aria-labelledby="cases-title">
+      <div class="wrap">
+        <p class="sec-kicker">Case Studies</p>
+        <h2 class="sec-title" id="cases-title">케이스 스터디</h2>
+        <p class="sec-intro">카드를 누르면 상황 → 과제 → 실행 → 결과 → 배운 점(STARL)이 열립니다. 주소를 복사하면 그 케이스를 바로 보여 줄 수 있어요.</p>
+        <div class="filters" role="group" aria-label="케이스 분류" id="case-filters"></div>
+        <p class="case-count" id="case-count" aria-live="polite"></p>
+        <ul class="case-grid" id="case-grid"></ul>
+      </div>
+    </section>
+
+    <!-- 5. Skills & Tools (25–30초): 별점 대신 실무 적용 사례 수 -->
+    <section class="sec sec-skills" id="skills-tools" aria-labelledby="skills-title">
+      <div class="wrap">
+        <p class="sec-kicker">Skills &amp; Tools</p>
+        <h2 class="sec-title" id="skills-title">채널 · 도구</h2>
+        <p class="sec-intro" id="skills-note"></p>
+        <div class="skill-groups" id="skill-groups"></div>
+      </div>
+    </section>
+
+    <!-- 6. About (하단 배치) -->
+    <section class="sec sec-about" id="about" aria-labelledby="about-title">
+      <div class="wrap about-grid">
+        <div>
+          <p class="sec-kicker">About</p>
+          <h2 class="sec-title" id="about-title"></h2>
+          <div class="story" id="about-story"></div>
+          <h3 class="sub-title">경력</h3>
+          <ol class="timeline" id="about-experience"></ol>
+        </div>
+        <div>
+          <h3 class="sub-title">협업 프로세스 4단계</h3>
+          <ol class="process" id="about-process"></ol>
+          <h3 class="sub-title">가능한 업무 · 리드타임</h3>
+          <div class="table-wrap">
+            <table class="services">
+              <caption class="visually-hidden">가능한 업무와 착수까지 걸리는 시간, 시작 가격</caption>
+              <thead><tr><th scope="col">업무</th><th scope="col">리드타임</th><th scope="col">시작 가격</th></tr></thead>
+              <tbody id="about-services"></tbody>
+            </table>
+          </div>
+          <p class="fine" id="about-price-note"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. 연락 / CTA -->
+    <section class="sec sec-contact" id="contact" aria-labelledby="contact-title">
+      <div class="wrap contact-grid">
+        <div>
+          <p class="sec-kicker">Contact</p>
+          <h2 class="sec-title" id="contact-title">함께 일해요</h2>
+          <p class="sec-intro" id="contact-response"></p>
+          <ul class="contact-options" id="contact-options"></ul>
+          <div class="resume-box" id="resume-download">
+            <h3 class="sub-title">이력서</h3>
+            <p class="resume-links">
+              <a class="btn btn-ghost" href="assets/resume-ko.pdf" data-resume="ko" download>한국어 PDF</a>
+              <a class="btn btn-ghost" href="assets/resume-en.pdf" data-resume="en" download>English PDF</a>
+              <a class="link-on-dark" href="resume.html">웹에서 보기</a>
+            </p>
+          </div>
+        </div>
+        <form class="contact-form card" id="contact-form" novalidate aria-labelledby="form-title">
+          <h3 class="form-title" id="form-title">문의 남기기</h3>
+          <p class="fine" id="form-mode"></p>
+          <div class="field">
+            <label for="f-name">이름 <span class="req" aria-hidden="true">*</span></label>
+            <input id="f-name" name="name" type="text" autocomplete="name" maxlength="40" required aria-describedby="e-name">
+            <p class="field-error" id="e-name"></p>
+          </div>
+          <div class="field">
+            <label for="f-company">회사 <span class="opt">(선택)</span></label>
+            <input id="f-company" name="company" type="text" autocomplete="organization" maxlength="60" aria-describedby="e-company">
+            <p class="field-error" id="e-company"></p>
+          </div>
+          <div class="field">
+            <label for="f-contact">연락처 <span class="req" aria-hidden="true">*</span></label>
+            <input id="f-contact" name="contact" type="text" autocomplete="email" inputmode="email" maxlength="80" required aria-describedby="h-contact e-contact" placeholder="name@company.com 또는 010-0000-0000">
+            <p class="hint" id="h-contact">이메일이나 전화번호 중 편한 것</p>
+            <p class="field-error" id="e-contact"></p>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="f-type">의뢰 유형 <span class="req" aria-hidden="true">*</span></label>
+              <select id="f-type" name="type" required aria-describedby="e-type"><option value="">고르세요</option></select>
+              <p class="field-error" id="e-type"></p>
+            </div>
+            <div class="field">
+              <label for="f-budget">예산 범위 <span class="opt">(선택)</span></label>
+              <select id="f-budget" name="budget" aria-describedby="e-budget"><option value="">고르세요</option></select>
+              <p class="field-error" id="e-budget"></p>
+            </div>
+          </div>
+          <div class="field">
+            <label for="f-message">내용 <span class="req" aria-hidden="true">*</span></label>
+            <textarea id="f-message" name="message" rows="5" maxlength="1500" required aria-describedby="h-message e-message" placeholder="상황, 목표, 원하는 시작 시기를 적어 주세요."></textarea>
+            <p class="hint" id="h-message"><span id="message-count">0</span> / 1500자 · 20자 이상</p>
+            <p class="field-error" id="e-message"></p>
+          </div>
+          <!-- 스팸 방지(honeypot): 사람에게는 안 보이는 칸. 자동 봇만 채웁니다. -->
+          <div class="hp" aria-hidden="true">
+            <label for="f-website">웹사이트(비워 두세요)</label>
+            <input id="f-website" name="website" type="text" tabindex="-1" autocomplete="off">
+          </div>
+          <p class="fine"><span class="req" aria-hidden="true">*</span> 필수 · 입력한 내용은 이 사이트에 저장되지 않고 메일로만 전달됩니다.</p>
+          <button type="submit" class="btn btn-cta btn-lg btn-block" id="form-submit">문의 보내기</button>
+          <div class="form-result" id="form-result" role="status" aria-live="polite" tabindex="-1"></div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p class="example-notice" id="example-notice"></p>
+      <p class="footer-meta"><span id="footer-copy"></span> · 마지막 업데이트 <time id="footer-updated"></time> · <a href="#" id="footer-howto" target="_blank" rel="noopener noreferrer">내 포트폴리오로 바꾸는 법</a></p>
+    </div>
+  </footer>
+
+  <!-- 모바일 하단 고정 CTA -->
+  <div class="sticky-cta" id="sticky-cta">
+    <a class="sticky-btn" href="#" id="sticky-mail" data-cta="sticky-mail">메일</a>
+    <a class="sticky-btn" href="assets/resume-ko.pdf" data-resume="ko" download>이력서</a>
+    <a class="sticky-btn sticky-main" href="#contact" data-cta="sticky">프로젝트 문의</a>
+  </div>
+
+  <!-- 케이스 상세 (STARL) -->
+  <dialog class="case-dialog" id="case-dialog" aria-labelledby="cd-title">
+    <article class="cd">
+      <header class="cd-head">
+        <p class="cd-meta"><span class="chip" id="cd-category"></span> <span id="cd-client"></span></p>
+        <h2 id="cd-title"></h2>
+        <p class="cd-sub" id="cd-sub"></p>
+        <button type="button" class="icon-btn cd-close" id="cd-close" aria-label="닫기">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <div class="cd-body">
+        <ul class="cd-metrics" id="cd-metrics"></ul>
+        <section class="starl" aria-labelledby="st-s"><h3 id="st-s"><span class="starl-letter">S</span>상황</h3><p id="cd-situation"></p></section>
+        <section class="starl" aria-labelledby="st-t"><h3 id="st-t"><span class="starl-letter">T</span>과제</h3><p id="cd-task"></p></section>
+        <section class="starl" aria-labelledby="st-a"><h3 id="st-a"><span class="starl-letter">A</span>실행</h3><ol id="cd-action"></ol></section>
+        <section class="starl" aria-labelledby="st-r">
+          <h3 id="st-r"><span class="starl-letter">R</span>결과</h3>
+          <p id="cd-result"></p>
+          <figure class="cd-chart">
+            <div class="legend" aria-hidden="true">
+              <span class="legend-item"><span class="swatch swatch-before"></span>Before</span>
+              <span class="legend-item"><span class="swatch swatch-after"></span>After</span>
+            </div>
+            <div class="chart chart-light" id="cd-chart"></div>
+            <figcaption class="fine" id="cd-chart-caption"></figcaption>
+          </figure>
+          <div class="cd-images" id="cd-images"></div>
+        </section>
+        <section class="starl" aria-labelledby="st-l"><h3 id="st-l"><span class="starl-letter">L</span>배운 점</h3><p id="cd-learning"></p></section>
+        <p class="cd-tags" id="cd-tags"></p>
+      </div>
+      <footer class="cd-foot">
+        <button type="button" class="btn btn-ghost-dark" id="cd-prev">← 이전 케이스</button>
+        <button type="button" class="btn btn-ghost-dark" id="cd-copy">링크 복사</button>
+        <button type="button" class="btn btn-ghost-dark" id="cd-next">다음 케이스 →</button>
+      </footer>
+    </article>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <noscript><p class="noscript">이 포트폴리오는 자바스크립트가 켜져 있어야 내용이 보입니다. <a href="resume.html">이력서 페이지</a>도 자바스크립트가 필요합니다.</p></noscript>
+
+  <script src="js/content.js"></script>
+  <script src="js/portfolio.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+# API 키 — 절대 올리지 않는다
+.env
+.env.*
+!.env.example
+
+# Claude Code 개인 설정(에이전트 정의 .claude/agents/는 올린다)
+.claude/settings.local.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# e2e용 PDF는 직접 만든 시험 파일이라 올린다(저장소 설정의 *.pdf 제외를 이 폴더에서만 풀어 줌)
+!tests/fixtures/*.pdf
+
+# 테스트·임시 출력
+test-results/
+tests/_out/
+*.log
+node_modules/
+
+# 개인 기록: 다이어리 백업, 저장한 요약, 편집기 백업
+공감다이어리_백업_*.json
+*요약.md
+*.bak
+*.orig
+*~
+
+# Editors and OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

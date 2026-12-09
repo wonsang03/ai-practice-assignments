@@ -1,0 +1,14 @@
+pdf.js (Mozilla) — PDF 글자 추출용으로 내장. 인터넷 없이 동작하도록 CDN 대신 이 폴더에서 불러온다.
+
+패키지   : pdfjs-dist 6.5.438 (npm, 2026-12-08에 `npm pack pdfjs-dist@6.5.438`으로 받음)
+무결성   : sha512-vg8Pw1x+AFKy4AMDvhuWl5cOYV8d698UoEANoFFhc79hqXDnZQqnOXoxw3HG907WHOg1JYOvLhP756boddFxpA==
+라이선스 : Apache License 2.0 (같은 폴더의 LICENSE, cmaps/LICENSE)
+
+넣은 파일(필요한 것만):
+  pdf.min.mjs          build/pdf.min.mjs          sha256 3a88402882cfa3e7e72c2c9b5149f52f0f88baf1c5b62aa11a41abdbc2072440
+  pdf.worker.min.mjs   build/pdf.worker.min.mjs   sha256 1e64c8240e54735ec5913b37acd5134747799cb8c6bb3777c70adbc01232d2aa
+  cmaps/*.bcmap        cmaps/ (168개) — 한글·한자 등 CID 글꼴의 글자를 올바르게 읽는 데 필요
+  LICENSE
+
+넣지 않은 것: standard_fonts, wasm, iccs, legacy, web(뷰어) — 글자 추출에는 필요 없음.
+최신 브라우저(크롬·엣지 최신판)용 빌드다. 버전을 바꾸면 tests/e2e_playwright.py로 한글 추출을 다시 확인한다.
