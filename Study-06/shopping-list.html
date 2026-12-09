@@ -2,320 +2,670 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="장보기 목록: 살 것을 적고, 산 것은 체크하고, 다 산 것은 한 번에 정리하는 쇼핑 리스트">
+<meta name="theme-color" content="#edf0f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111417" media="(prefers-color-scheme: dark)">
+<meta name="description" content="장보기 목록: 적은 것을 마트 구역 순서로 정리해 주는 쇼핑 리스트. 가격·예산, 자주 사는 것, 장보기 모드, 여러 목록">
 <title>장보기 목록</title>
 <link rel="icon" href="data:,">
 <style>
+  /* ---------- 색·글꼴 토큰 ---------- */
   :root {
     color-scheme: light dark;
-    --bg: #f4f1ea;
-    --card: #fffdf8;
-    --ink: #1f2421;
-    --muted: #5f6963;
-    --line: #e3ddd0;
+    --paper: #edf0f2;          /* 바탕: 차가운 회백색 종이 */
+    --sheet: #ffffff;          /* 목록 종이 */
+    --ink: #161a1f;
+    --ink-2: #545d66;
+    --line: #e0e4e8;
+    --line-2: #c5ccd3;
     --field: #ffffff;
-    --field-line: #cfc7b6;
-    --accent: #2f7d4f;
-    --accent-hover: #276b43;
-    --accent-ink: #ffffff;
-    --accent-soft: #e3f1e8;
-    --danger: #b3261e;
-    --danger-soft: #fbe9e7;
-    --done: #6b726d;
-    --focus: #1f6feb;
-    --toast-bg: #1f2421;
-    --toast-ink: #f4f1ea;
-    --toast-accent: #8fe0b0;
-    --shadow: 0 1px 2px rgba(40, 30, 10, .06), 0 8px 24px rgba(60, 50, 30, .08);
-    --radius: 14px;
+    --field-line: #b5bdc5;
+    --check-line: #959ea8;
+    --primary: #2b3cb8;        /* 볼펜 파랑: 실행 버튼에만 */
+    --primary-hover: #213099;
+    --primary-ink: #ffffff;
+    --primary-soft: #e8ebfb;
+    --danger: #b42318;
+    --danger-soft: #fdeceb;
+    --focus: #2f5fe0;
+    --hover: rgb(22 26 31 / 6%);
+    --done-bg: #f6f7f9;
+    --toast-bg: #1d2228;
+    --toast-ink: #f1f3f5;
+    --toast-accent: #b3bdff;
+    --bar-shadow: rgb(22 32 44 / 9%);
+    --tint: 12%;
+    --check-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+    --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23545d66' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+
+    /* 매장 구역 색. --x는 띠·막대, --x-ink는 그 색 위의 글자 */
+    --produce: #2f9e48;   --produce-ink: #1c6a2f;
+    --meat: #d8343e;      --meat-ink: #a2232b;
+    --dairy: #cc9500;     --dairy-ink: #765600;
+    --bakery: #e06a22;    --bakery-ink: #9e4512;
+    --pantry: #b8408e;    --pantry-ink: #8a2b6a;
+    --frozen: #2d8bd6;    --frozen-ink: #1b5d93;
+    --drinks: #0f9e94;    --drinks-ink: #0a6a63;
+    --household: #7a5ad6; --household-ink: #5638a8;
+    --etc: #8a939c;       --etc-ink: #4f5861;
+
     --font: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, -apple-system, "Segoe UI", sans-serif;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #121513;
-      --card: #1b1f1d;
-      --ink: #e9ece9;
-      --muted: #a2aba5;
-      --line: #2d3330;
-      --field: #232825;
-      --field-line: #46504a;
-      --accent: #5cc58a;
-      --accent-hover: #74d39e;
-      --accent-ink: #0d1a12;
-      --accent-soft: #1f3a2a;
-      --danger: #ff8a80;
-      --danger-soft: #3a1f1d;
-      --done: #8b938e;
-      --focus: #79b8ff;
-      --toast-bg: #e9ece9;
-      --toast-ink: #121513;
-      --toast-accent: #1f6b43;
-      --shadow: 0 1px 2px rgba(0, 0, 0, .5);
+      --paper: #111417;
+      --sheet: #1a1e23;
+      --ink: #e9edf0;
+      --ink-2: #9ea8b2;
+      --line: #2a3138;
+      --line-2: #3c454e;
+      --field: #20252b;
+      --field-line: #46505a;
+      --check-line: #66717c;
+      --primary: #9fadff;
+      --primary-hover: #b6c1ff;
+      --primary-ink: #10163a;
+      --primary-soft: #262d55;
+      --danger: #ff8f86;
+      --danger-soft: #3b1f1d;
+      --focus: #9fb8ff;
+      --hover: rgb(255 255 255 / 7%);
+      --done-bg: #16191d;
+      --toast-bg: #e9edf0;
+      --toast-ink: #111417;
+      --toast-accent: #2b3cb8;
+      --bar-shadow: rgb(0 0 0 / 45%);
+      --tint: 15%;
+      --check-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a1e23' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+      --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239ea8b2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+
+      --produce: #4cc163;   --produce-ink: #8ee09e;
+      --meat: #f0646b;      --meat-ink: #ffa3a7;
+      --dairy: #e8b726;     --dairy-ink: #f5d670;
+      --bakery: #f58f4f;    --bakery-ink: #ffb789;
+      --pantry: #db6db3;    --pantry-ink: #f2a6d6;
+      --frozen: #57a9ec;    --frozen-ink: #9dcdf6;
+      --drinks: #2ec4b9;    --drinks-ink: #84e2da;
+      --household: #9c82f0; --household-ink: #c6b6fb;
+      --etc: #8d97a1;       --etc-ink: #c3cad1;
     }
   }
+  [data-aisle="produce"] { --a: var(--produce); --a-ink: var(--produce-ink); }
+  [data-aisle="meat"] { --a: var(--meat); --a-ink: var(--meat-ink); }
+  [data-aisle="dairy"] { --a: var(--dairy); --a-ink: var(--dairy-ink); }
+  [data-aisle="bakery"] { --a: var(--bakery); --a-ink: var(--bakery-ink); }
+  [data-aisle="pantry"] { --a: var(--pantry); --a-ink: var(--pantry-ink); }
+  [data-aisle="frozen"] { --a: var(--frozen); --a-ink: var(--frozen-ink); }
+  [data-aisle="drinks"] { --a: var(--drinks); --a-ink: var(--drinks-ink); }
+  [data-aisle="household"] { --a: var(--household); --a-ink: var(--household-ink); }
+  [data-aisle="etc"] { --a: var(--etc); --a-ink: var(--etc-ink); }
+  [data-aisle] { --a-tint: color-mix(in srgb, var(--a) var(--tint), var(--sheet)); }
 
+  /* ---------- 기본 ---------- */
   *, *::before, *::after { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
   body {
     margin: 0;
     min-height: 100vh;
-    background: var(--bg);
+    background: var(--paper);
     color: var(--ink);
     font-family: var(--font);
     font-size: 16px;
     line-height: 1.5;
     word-break: keep-all;
     overflow-wrap: anywhere;
+    -webkit-tap-highlight-color: transparent;
   }
-  button, input { font: inherit; color: inherit; }
+  button, input, select, textarea { font: inherit; color: inherit; }
   button { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
   :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  svg { flex: none; }
   .sr-only {
     position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
     overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
   }
+  .num { font-variant-numeric: tabular-nums; }
 
-  .app { max-width: 600px; margin: 0 auto; padding: 28px 16px 120px; }
+  .app { max-width: 1200px; margin: 0 auto; padding: 18px 14px calc(var(--bar-h, 0px) + 40px); }
 
-  /* 머리 */
-  .top { margin-bottom: 18px; }
-  .date { margin: 0; color: var(--muted); font-size: 14px; letter-spacing: .02em; }
-  h1 { margin: 2px 0 6px; font-size: 30px; line-height: 1.2; letter-spacing: -.02em; }
-  .summary { margin: 0 0 10px; font-size: 16px; color: var(--muted); }
-  .summary strong { color: var(--ink); }
-  .progress { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
-  .progress-bar { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent); transition: width .3s ease; }
-
-  .banner {
-    margin: 0 0 14px; padding: 10px 14px; border-radius: 10px;
-    background: var(--danger-soft); color: var(--danger); font-size: 14px;
+  /* ---------- 머리 ---------- */
+  .brand { display: flex; align-items: center; gap: 12px; margin: 0 4px 16px; }
+  .brand-mark {
+    display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px;
+    background: var(--ink); color: var(--paper);
   }
+  .brand-mark svg { width: 22px; height: 22px; }
+  .wordmark { margin: 0; font-size: 19px; line-height: 1.2; font-weight: 800; letter-spacing: -0.02em; }
+  .date { margin: 1px 0 0; font-size: 13px; color: var(--ink-2); }
 
-  .card {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-  }
-
-  /* 추가 폼 */
-  .add-form {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 12px;
-    padding: 16px;
-    margin-bottom: 18px;
-    align-items: end;
-  }
-  .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-  .field label, .edit-form label { font-size: 13px; font-weight: 600; color: var(--muted); }
+  /* ---------- 입력 공통 ---------- */
+  .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .field > label, .edit-form label, .list-form label { font-size: 13px; font-weight: 700; color: var(--ink-2); }
   .optional { font-weight: 400; }
-  .text-input, .qty-input {
-    width: 100%;
-    height: 44px;
-    padding: 0 12px;
-    border: 1px solid var(--field-line);
-    border-radius: 10px;
-    background: var(--field);
+  .text-input, .qty-input, .select, textarea {
+    width: 100%; height: 44px; padding: 0 12px;
+    border: 1px solid var(--field-line); border-radius: 10px; background: var(--field);
   }
-  .text-input::placeholder { color: var(--muted); opacity: .75; }
-  .text-input[aria-invalid="true"], .qty-input[aria-invalid="true"] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+  textarea { display: block; height: auto; min-height: 92px; padding: 10px 12px; resize: vertical; line-height: 1.5; }
+  .text-input::placeholder, textarea::placeholder { color: var(--ink-2); opacity: .8; }
+  .select {
+    appearance: none; -webkit-appearance: none; padding-right: 36px; cursor: pointer;
+    background-image: var(--chev); background-repeat: no-repeat; background-position: right 10px center; background-size: 18px;
+  }
+  [aria-invalid="true"] { border-color: var(--danger) !important; box-shadow: 0 0 0 1px var(--danger); }
   .stepper { display: flex; align-items: stretch; height: 44px; }
   .stepper .qty-input {
-    width: 3.4em; padding: 0 4px; text-align: center; border-radius: 0;
-    border-left: 0; border-right: 0; -moz-appearance: textfield; appearance: textfield;
+    width: 3.2em; padding: 0 4px; text-align: center; border-radius: 0; border-left: 0; border-right: 0;
+    -moz-appearance: textfield; appearance: textfield; font-variant-numeric: tabular-nums;
   }
   .stepper .qty-input::-webkit-outer-spin-button,
   .stepper .qty-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-  .step {
-    width: 40px; border: 1px solid var(--field-line); background: var(--field);
-    font-size: 20px; line-height: 1;
-  }
+  .step { width: 40px; border: 1px solid var(--field-line); background: var(--field); font-size: 20px; line-height: 1; }
   .step:first-child { border-radius: 10px 0 0 10px; }
   .step:last-child { border-radius: 0 10px 10px 0; }
-  .step:hover { background: var(--accent-soft); }
+  .step:hover { background: var(--hover); }
+  .won { position: relative; }
+  .won .text-input { padding-right: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+  .won-unit { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--ink-2); pointer-events: none; font-size: 15px; }
 
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid transparent;
+    height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid transparent;
     font-weight: 700; white-space: nowrap;
   }
-  .btn svg { width: 18px; height: 18px; flex: none; }
-  .btn-primary { background: var(--accent); color: var(--accent-ink); }
-  .btn-primary:hover { background: var(--accent-hover); }
-  .btn-ghost { background: transparent; border-color: var(--field-line); color: var(--ink); height: 38px; padding: 0 12px; font-weight: 600; font-size: 14px; }
-  .btn-ghost:hover:not(:disabled) { background: var(--accent-soft); }
-  .btn-ghost:disabled { opacity: .5; }
-
-  .form-msg { grid-column: 1 / -1; margin: -4px 0 0; min-height: 1.5em; font-size: 14px; color: var(--muted); }
-  .form-msg.error { color: var(--danger); font-weight: 600; }
-  .form-msg.ok { color: var(--accent); }
-  @media (prefers-color-scheme: light) { .form-msg.ok { color: var(--accent-hover); } }
-
-  /* 목록 */
-  .list-card { padding: 8px 0; }
-  .list-head {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-    padding: 8px 16px 10px; border-bottom: 1px solid var(--line);
+  .btn svg { width: 18px; height: 18px; }
+  .btn-primary { background: var(--primary); color: var(--primary-ink); }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-plain { background: var(--sheet); border-color: var(--field-line); color: var(--ink); }
+  .btn-plain:hover { border-color: var(--ink-2); }
+  .btn-ghost { background: transparent; border-color: var(--field-line); color: var(--ink); height: 40px; padding: 0 12px; font-size: 14px; }
+  .btn-ghost:hover { background: var(--hover); }
+  .icon-btn {
+    display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0;
+    border: 0; border-radius: 10px; background: transparent; color: var(--ink-2);
   }
-  .list-head h2 { margin: 0; font-size: 17px; }
-  .list-head .count { color: var(--muted); font-weight: 500; }
+  .icon-btn svg { width: 19px; height: 19px; }
+  .icon-btn:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+  .icon-btn.danger:hover:not(:disabled) { background: var(--danger-soft); color: var(--danger); }
+  .icon-btn:disabled { opacity: .35; }
+
+  /* ---------- 추가 칸 ---------- */
+  .add-form .form-msg { grid-area: msg; margin: 0; font-size: 14px; color: var(--ink-2); }
+  .form-msg.error { color: var(--danger); font-weight: 700; }
+  .form-msg.ok { color: var(--ink); }
+  .add-details { grid-template-columns: auto minmax(0, 1fr); gap: 12px; }
+  .field-memo, .field-aisle { grid-column: 1 / -1; }
+  .details-toggle {
+    width: 48px; height: 48px; border: 1px solid var(--field-line); border-radius: 12px;
+    background: var(--field); color: var(--ink-2);
+  }
+  .details-toggle[aria-expanded="true"] { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+  .add-btn svg { width: 20px; height: 20px; }
+
+  /* 휴대폰·태블릿: 엄지가 닿는 아래쪽에 붙는 입력 줄 */
+  @media (max-width: 959.98px) {
+    .add-form {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+      display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 8px;
+      grid-template-areas: "msg msg msg" "details details details" "name toggle add";
+      padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+      background: var(--sheet); border-top: 1px solid var(--line);
+      box-shadow: 0 -8px 24px var(--bar-shadow);
+    }
+    .add-form .rail-title, .field-name > label {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
+    .field-name { grid-area: name; }
+    .name-input { height: 48px; }
+    .add-details { grid-area: details; display: none; padding-bottom: 10px; }
+    .add-form.open .add-details { display: grid; }
+    .details-toggle { grid-area: toggle; display: inline-grid; place-items: center; }
+    .add-btn { grid-area: add; height: 48px; padding: 0 16px; border-radius: 12px; }
+    .add-form .form-msg:not(:empty) { padding-bottom: 8px; }
+  }
+
+  /* ---------- 목록 탭 ---------- */
+  .tabs { position: relative; z-index: 1; }
+  .tab-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 2px; padding: 0 18px; }
+  .tab {
+    display: inline-flex; align-items: center; gap: 7px; max-width: 100%;
+    height: 44px; margin-bottom: -1px; padding: 0 14px;
+    border: 1px solid transparent; border-bottom: 0; border-radius: 12px 12px 0 0;
+    background: transparent; color: var(--ink-2); font-size: 15px; font-weight: 700;
+  }
+  .tab:hover { color: var(--ink); }
+  .tab[aria-current="true"] { background: var(--sheet); border-color: var(--line); color: var(--ink); }
+  .tab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 11em; }
+  .tab-n {
+    min-width: 22px; height: 20px; padding: 0 6px; border-radius: 99px; background: var(--hover);
+    font-size: 12px; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums;
+  }
+  .tab[aria-current="true"] .tab-n { background: var(--ink); color: var(--sheet); }
+  .tab-new { color: var(--primary); }
+  .tab-new svg { width: 17px; height: 17px; }
+  .list-form { margin: 6px 0 10px; padding: 14px; background: var(--sheet); border: 1px solid var(--line); border-radius: 14px; }
+  .list-form-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .list-form-row .text-input { flex: 1 1 12em; min-width: 0; }
+  .field-error { margin: 6px 0 0; font-size: 14px; font-weight: 700; color: var(--danger); }
+  .field-error:empty { display: none; }
+
+  /* ---------- 목록 종이 ---------- */
+  .sheet { position: relative; background: var(--sheet); border: 1px solid var(--line); border-radius: 18px; overflow: clip; }
+  .banner { margin: 0; padding: 10px 18px; background: var(--danger-soft); color: var(--danger); font-size: 14px; font-weight: 700; }
+
+  .hero { padding: 16px 16px 16px 20px; border-bottom: 1px solid var(--line); background: var(--sheet); }
+  .hero-top { display: flex; align-items: center; gap: 2px; min-height: 44px; }
+  .list-name { margin: 0 6px 0 0; font-size: 20px; line-height: 1.25; font-weight: 800; letter-spacing: -0.02em; min-width: 0; }
+  .hero-tools { display: flex; }
+  .mode-btn { margin-left: auto; }
+  .hero-nums { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 20px; margin: 10px 0 14px; }
+  .left, .est { margin: 0; }
+  .left b { font-size: 54px; line-height: 1; font-weight: 800; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; margin-right: 4px; }
+  .left span { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+  .est { color: var(--ink-2); font-size: 15px; font-weight: 700; }
+  .est-label { margin-right: 6px; }
+  .est b { font-size: 28px; line-height: 1; font-weight: 800; color: var(--ink); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .est-unit { margin-left: 2px; color: var(--ink); font-size: 18px; font-weight: 800; }
+  .sheet.over .est b, .sheet.over .est-unit { color: var(--danger); }
+
+  /* 매장 동선 막대: 구역마다 한 칸, 담은 만큼 채워진다 */
+  .route { display: flex; gap: 3px; height: 10px; }
+  .seg { flex: 1 1 0; min-width: 10px; border-radius: 3px; background: color-mix(in srgb, var(--a) 26%, var(--sheet)); overflow: hidden; }
+  .seg-fill { display: block; height: 100%; width: 0; background: var(--a); transition: width .35s ease; }
+  .stats { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 12px 0 0; font-size: 14px; color: var(--ink-2); }
+  .stats:empty { display: none; }
+  .stats b { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat-over { color: var(--danger); font-weight: 700; }
+  .stat-over b { color: inherit; }
+  .stat-over svg { width: 16px; height: 16px; margin-right: 5px; vertical-align: -3px; }
+
+  /* 구역 묶음: 왼쪽 띠가 구역 색으로 이어진다 */
+  .aisle { border-left: 6px solid var(--a); }
+  .aisle + .aisle { border-top: 1px solid var(--sheet); }
+  .aisle-head {
+    display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 8px 18px 8px 14px;
+    background: var(--a-tint); color: var(--a-ink); font-size: 14px; line-height: 1.4; font-weight: 800;
+  }
+  .aisle-step {
+    display: inline-grid; place-items: center; align-self: center; flex: none; width: 20px; height: 20px;
+    border: 1.5px solid currentColor; border-radius: 50%; font-size: 11px; font-weight: 800; line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .aisle-count { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .aisle-sum { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
   .items { list-style: none; margin: 0; padding: 0; }
   .item {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: start;
-    gap: 4px 12px;
-    padding: 10px 10px 10px 16px;
-    border-bottom: 1px solid var(--line);
+    position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 12px; align-items: start; padding: 5px 8px 5px 14px; border-top: 1px solid var(--line);
   }
-  .item:last-child { border-bottom: 0; }
-  /* 이름이 여러 줄이어도 체크 상자·버튼은 첫 줄 높이에 맞춘다 */
-  .check { width: 24px; height: 24px; margin: 10px 0 0; accent-color: var(--accent); cursor: pointer; }
-  .item-body { min-width: 0; padding-top: 3px; }
-  .item-line { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-  .item-name { font-size: 17px; font-weight: 600; cursor: pointer; padding: 6px 0; }
+  .items > .item:first-child { border-top: 0; }
+  .check {
+    appearance: none; -webkit-appearance: none; display: block; position: relative; z-index: 1;
+    width: 26px; height: 26px; margin: 8px 0 0; border: 2px solid var(--check-line); border-radius: 8px;
+    background: var(--field) no-repeat center / 18px 18px; cursor: pointer;
+    transition: background-color .15s, border-color .15s;
+  }
+  .check:hover { border-color: var(--ink-2); }
+  .check:checked { background-color: var(--ink); border-color: var(--ink); background-image: var(--check-img); }
+  .item-body { min-width: 0; padding: 2px 0; }
+  .item-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+  .item-name { padding: 7px 0 6px; font-size: 17px; line-height: 1.35; font-weight: 700; cursor: pointer; min-width: 0; }
   .item-qty {
-    flex: none; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft);
-    color: var(--ink); font-size: 13px; font-weight: 700;
+    padding: 1px 8px; border-radius: 99px; background: var(--a-tint); color: var(--a-ink);
+    font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap;
   }
-  .item-memo { margin: -4px 0 4px; font-size: 14px; color: var(--muted); }
-  .item.done .item-name { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--done); font-weight: 500; }
-  .item.done .item-qty { background: transparent; border: 1px solid var(--line); color: var(--done); }
-  .item.done .item-memo { color: var(--done); }
-  .item-actions { display: flex; gap: 4px; }
-  .icon-btn {
-    display: inline-flex; align-items: center; gap: 4px;
-    min-width: 44px; height: 44px; padding: 0 10px; justify-content: center;
-    border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--muted);
-    font-size: 14px; font-weight: 600;
-  }
-  .icon-btn svg { width: 18px; height: 18px; flex: none; }
-  .icon-btn:hover { background: var(--accent-soft); color: var(--ink); }
-  .icon-btn.danger:hover { background: var(--danger-soft); color: var(--danger); }
-  .icon-text { display: none; }
-  @media (min-width: 520px) { .icon-text { display: inline; } }
-
+  .item-price { margin-left: auto; padding-left: 8px; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .item-memo { margin: -5px 0 5px; font-size: 14px; color: var(--ink-2); }
+  .item-actions { display: flex; padding-top: 2px; position: relative; z-index: 1; }
+  .item.done .item-name { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--ink-2); font-weight: 500; }
+  .item.done .item-qty { background: transparent; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink-2); }
+  .item.done .item-price, .item.done .item-memo { color: var(--ink-2); font-weight: 500; }
   .item.flash { animation: flash 1.4s ease-out; }
-  @keyframes flash { 0% { background: var(--accent-soft); } 100% { background: transparent; } }
-
-  .empty { margin: 0; padding: 28px 16px; text-align: center; color: var(--muted); }
+  @keyframes flash { from { background: var(--primary-soft); } to { background: transparent; } }
 
   /* 수정 */
-  .item.editing { display: block; padding: 12px 16px; background: var(--accent-soft); }
-  .edit-form { display: grid; grid-template-columns: minmax(0, 1fr) 6.5em; gap: 8px 10px; }
-  .edit-form .field-memo, .edit-form .edit-error, .edit-form .edit-actions { grid-column: 1 / -1; }
-  .edit-form .qty-input { text-align: center; }
-  .edit-error { margin: 0; min-height: 0; font-size: 14px; color: var(--danger); font-weight: 600; }
+  .item.editing { display: block; padding: 14px 16px; background: var(--primary-soft); }
+  .edit-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .edit-form .f-name, .edit-form .f-memo, .edit-form .edit-error, .edit-form .edit-actions { grid-column: 1 / -1; }
+  .edit-form .qty-input { text-align: center; font-variant-numeric: tabular-nums; }
+  .edit-error { margin: 0; font-size: 14px; color: var(--danger); font-weight: 700; }
   .edit-error:empty { display: none; }
   .edit-actions { display: flex; gap: 8px; justify-content: flex-end; }
-  .edit-actions .btn { height: 40px; }
-  .btn-plain { background: var(--card); border-color: var(--field-line); color: var(--ink); }
-
-  .hint { margin: 16px 4px 0; font-size: 13px; color: var(--muted); text-align: center; }
-  kbd {
-    font-family: inherit; font-size: 12px; padding: 1px 6px; border-radius: 5px;
-    border: 1px solid var(--field-line); background: var(--card);
+  @media (min-width: 640px) {
+    .edit-form { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.3fr); }
+    .edit-form .f-name { grid-column: auto; }
+    .edit-form .f-aisle { grid-column: 1 / 2; }
+    .edit-form .f-memo { grid-column: 2 / -1; }
   }
 
-  /* 알림(되돌리기) */
+  /* 담은 것 */
+  .done-group { border-left: 6px solid var(--line-2); border-top: 1px solid var(--line); background: var(--done-bg); }
+  .done-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 10px 6px 8px; }
+  .done-toggle {
+    display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 10px;
+    border: 0; border-radius: 10px; background: transparent; font-size: 15px; font-weight: 800;
+  }
+  .done-toggle:hover { background: var(--hover); }
+  .done-toggle svg { width: 18px; height: 18px; color: var(--ink-2); transition: transform .2s; }
+  .done-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .done-count {
+    min-width: 24px; height: 22px; padding: 0 7px; border-radius: 99px; background: var(--ink); color: var(--sheet);
+    font-size: 13px; line-height: 22px; text-align: center; font-variant-numeric: tabular-nums;
+  }
+  .done-count.bump { animation: bump .45s ease-out; }
+  @keyframes bump { 40% { transform: scale(1.3); } }
+  .done-total { font-size: 14px; font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  #clear-done { margin-left: auto; }
+  .clear-note { margin: 0; padding: 0 18px 10px; font-size: 13px; color: var(--ink-2); }
+  .done-items { border-top: 1px solid var(--line); background: var(--sheet); }
+
+  .empty { padding: 34px 24px 40px; color: var(--ink-2); max-width: 36em; }
+  .empty-title { margin: 0 0 6px; font-size: 18px; font-weight: 800; color: var(--ink); }
+  .empty p { margin: 0; }
+  .empty-example { color: var(--ink); font-weight: 700; }
+  .route-legend { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0 0; padding: 0; list-style: none; }
+  .route-legend li {
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border-radius: 99px;
+    background: var(--a-tint); color: var(--a-ink); font-size: 13px; font-weight: 700;
+  }
+  .route-legend li::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--a); }
+
+  /* ---------- 도구 ---------- */
+  .tools { display: grid; gap: 26px; margin-top: 30px; padding: 0 4px; }
+  .tool h2 { margin: 0 0 10px; font-size: 15px; font-weight: 800; }
+  .tool h3 { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+  .tool-note { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); }
+  .tool-note.error { color: var(--danger); font-weight: 700; }
+  .tool-note.ok { color: var(--ink); font-weight: 700; }
+  .picks-block + .picks-block { margin-top: 14px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .chips li { max-width: 100%; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 7px; max-width: 100%; height: 38px; padding: 0 14px 0 12px;
+    border: 1px solid var(--line-2); border-radius: 99px; background: var(--sheet); font-size: 15px; font-weight: 700;
+  }
+  .chip::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--a); }
+  .chip:hover { border-color: var(--a); background: var(--a-tint); }
+  .chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip-n { font-size: 12px; font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .inline-form { display: flex; gap: 8px; }
+  .inline-form .won { flex: 1; min-width: 0; }
+  .bulk-form { display: grid; gap: 8px; }
+  .bulk-form .btn { justify-self: start; }
+  .send-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  @media (hover: none) and (pointer: coarse) { .keys { display: none; } }
+  .keys ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 14px; color: var(--ink-2); }
+  kbd {
+    font-family: inherit; font-size: 12px; font-weight: 700; padding: 1px 6px; border-radius: 5px;
+    border: 1px solid var(--line-2); border-bottom-width: 2px; background: var(--sheet); color: var(--ink);
+  }
+  @media (min-width: 600px) and (max-width: 959.98px) {
+    .tools { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 32px; }
+  }
+
+  /* ---------- 넓은 화면: 왼쪽 작업대 + 오른쪽 목록 ---------- */
+  @media (min-width: 960px) {
+    .app {
+      display: grid;
+      grid-template-columns: 330px minmax(0, 1fr);
+      grid-template-areas: "brand tabs" "form sheet" "tools sheet";
+      grid-template-rows: auto auto 1fr;
+      column-gap: 48px;
+      align-items: start;
+      padding: 30px 40px 64px;
+    }
+    .brand { grid-area: brand; align-self: end; margin: 0 0 6px; }
+    .add-form { grid-area: form; display: flex; flex-direction: column; gap: 14px; padding-top: 22px; }
+    .tabs { grid-area: tabs; align-self: end; }
+    .sheet { grid-area: sheet; }
+    .tools { grid-area: tools; margin-top: 26px; padding: 26px 0 0; border-top: 1px solid var(--line-2); }
+    .rail-title { margin: 0; font-size: 15px; font-weight: 800; }
+    .name-input { height: 54px; font-size: 18px; font-weight: 600; }
+    .add-details { display: grid; }
+    .details-toggle { display: none; }
+    .add-btn { width: 100%; height: 50px; font-size: 17px; }
+    .add-form .form-msg { min-height: 1.5em; margin-top: -4px; }
+    .hero { padding: 22px 26px 20px 28px; }
+    .list-name { font-size: 22px; }
+    .left b { font-size: 68px; }
+    .left span { font-size: 22px; }
+    .est b { font-size: 34px; }
+    .route { height: 12px; }
+    .item { padding-left: 18px; padding-right: 12px; }
+    .aisle-head { padding-left: 18px; padding-right: 22px; }
+  }
+
+  /* ---------- 알림(되돌리기) ---------- */
   .toast {
-    position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 16px);
+    position: fixed; left: 50%; bottom: calc(var(--bar-h, 0px) + 16px); transform: translate(-50%, 16px);
     display: flex; align-items: center; gap: 4px;
     width: max-content; max-width: calc(100% - 24px);
     padding: 6px 6px 6px 16px; border-radius: 12px;
     background: var(--toast-bg); color: var(--toast-ink);
-    box-shadow: 0 8px 28px rgba(0, 0, 0, .25);
+    box-shadow: 0 8px 28px rgb(0 0 0 / 25%);
     opacity: 0; visibility: hidden; transition: opacity .2s, transform .2s, visibility .2s;
-    z-index: 10;
+    z-index: 30;
   }
   .toast.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
   .toast-msg { padding: 8px 4px 8px 0; font-size: 15px; min-width: 0; }
   .toast button {
     flex: none; height: 40px; border: 0; border-radius: 8px; background: transparent; color: var(--toast-accent);
-    font-weight: 700; padding: 0 12px;
+    font-weight: 800; padding: 0 12px;
   }
-  .toast button:hover { background: rgba(127, 127, 127, .2); }
-  .toast .toast-close { color: var(--toast-ink); font-size: 20px; padding: 0 10px; }
+  .toast button:hover { background: rgb(127 127 127 / 20%); }
+  .toast .toast-close { color: var(--toast-ink); padding: 0 10px; display: inline-grid; place-items: center; }
+  .toast .toast-close svg { width: 18px; height: 18px; }
+
+  /* ---------- 장보기 모드 ---------- */
+  .shop-bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 16px;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    background: var(--sheet); border-top: 1px solid var(--line); box-shadow: 0 -8px 24px var(--bar-shadow);
+  }
+  .wake { margin: 0; font-size: 13px; color: var(--ink-2); text-align: center; }
+  .btn-big { height: 54px; padding: 0 28px; border-radius: 14px; font-size: 17px; min-width: min(100%, 320px); }
+  body.shopping .brand, body.shopping .add-form, body.shopping .tabs, body.shopping .tools,
+  body.shopping .hero-tools, body.shopping .mode-btn, body.shopping .item-actions, body.shopping .clear-note,
+  body.shopping .stat-note { display: none !important; }
+  body.shopping .app { display: block; max-width: 760px; padding-top: 12px; }
+  body.shopping .hero { position: sticky; top: 0; z-index: 5; padding-top: 12px; padding-bottom: 14px; }
+  body.shopping .hero-nums { margin: 2px 0 10px; }
+  body.shopping .item { grid-template-columns: auto minmax(0, 1fr); min-height: 64px; padding-top: 11px; padding-bottom: 11px; }
+  body.shopping .check { width: 32px; height: 32px; margin-top: 5px; border-radius: 10px; background-size: 22px 22px; }
+  body.shopping .item-name { font-size: 20px; }
+  body.shopping .item-name::after { content: ""; position: absolute; inset: 0; }
+  body.shopping .aisle-head { padding-top: 10px; padding-bottom: 10px; font-size: 15px; }
 
   @media (max-width: 359px) {
-    .add-form { grid-template-columns: minmax(0, 1fr); }
-    .add-btn { width: 100%; }
-    .item { padding-left: 12px; gap: 4px 8px; }
+    .add-btn { padding: 0 12px; }
+    .item { column-gap: 8px; padding-left: 10px; }
+    .left b { font-size: 46px; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; animation: none !important; }
   }
   @media print {
     body { background: #fff; color: #000; }
-    .add-form, .item-actions, .hint, .toast, .banner, #clear-done, .progress { display: none !important; }
-    .card { box-shadow: none; border: 0; }
-    .app { padding: 0; }
+    .add-form, .tabs, .tools, .toast, .shop-bar, .hero-tools, .mode-btn, .item-actions, .done-group, .route, .banner { display: none !important; }
+    .app { display: block; padding: 0; }
+    .sheet { border: 0; }
   }
 </style>
 </head>
 <body>
 <div class="app">
-  <header class="top">
-    <p class="date" id="today"></p>
-    <h1>장보기 목록</h1>
-    <p class="summary" id="summary">목록이 비어 있어요</p>
-    <div class="progress" id="progress" role="progressbar" aria-label="구매 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
-      <span class="progress-bar" id="progress-bar"></span>
+  <header class="brand">
+    <span class="brand-mark" data-icon="basket" aria-hidden="true"></span>
+    <div>
+      <h1 class="wordmark">장보기 목록</h1>
+      <p class="date" id="today"></p>
     </div>
   </header>
 
-  <p class="banner" id="storage-banner" role="alert" hidden></p>
-
-  <form class="card add-form" id="add-form" novalidate autocomplete="off">
-    <h2 class="sr-only">아이템 추가</h2>
+  <form class="add-form" id="add-form" novalidate autocomplete="off" aria-labelledby="add-title">
+    <h2 class="rail-title" id="add-title">살 것 적기</h2>
     <div class="field field-name">
       <label for="item-name">아이템 이름</label>
-      <input class="text-input" id="item-name" name="name" type="text" maxlength="50" placeholder="예: 사과" enterkeyhint="done" aria-describedby="form-msg">
+      <input class="text-input name-input" id="item-name" name="name" type="text" maxlength="300" placeholder="예: 사과 3개, 우유 2" enterkeyhint="done" aria-describedby="form-msg">
     </div>
-    <div class="field field-qty">
-      <label for="item-qty">수량</label>
-      <div class="stepper">
-        <button type="button" class="step" data-step="-1" aria-label="수량 줄이기">−</button>
-        <input class="qty-input" id="item-qty" name="qty" type="number" inputmode="numeric" min="1" max="999" step="1" value="1">
-        <button type="button" class="step" data-step="1" aria-label="수량 늘리기">+</button>
+    <div class="add-details" id="add-details">
+      <div class="field field-qty">
+        <label for="item-qty">수량</label>
+        <div class="stepper">
+          <button type="button" class="step" data-step="-1" aria-label="수량 줄이기">−</button>
+          <input class="qty-input" id="item-qty" name="qty" type="number" inputmode="numeric" min="1" max="999" step="1" value="1">
+          <button type="button" class="step" data-step="1" aria-label="수량 늘리기">+</button>
+        </div>
+      </div>
+      <div class="field field-price">
+        <label for="item-price">개당 가격 <span class="optional">(선택)</span></label>
+        <div class="won">
+          <input class="text-input" id="item-price" name="price" type="text" inputmode="numeric" maxlength="13" placeholder="예: 3,500">
+          <span class="won-unit" aria-hidden="true">원</span>
+        </div>
+      </div>
+      <div class="field field-memo">
+        <label for="item-memo">메모 <span class="optional">(선택)</span></label>
+        <input class="text-input" id="item-memo" name="memo" type="text" maxlength="100" placeholder="예: 저지방, 1+1이면 두 개" enterkeyhint="done">
+      </div>
+      <div class="field field-aisle">
+        <label for="item-aisle">매장 구역</label>
+        <select class="select" id="item-aisle" name="aisle">
+          <option value="">자동</option>
+        </select>
       </div>
     </div>
-    <div class="field field-memo">
-      <label for="item-memo">메모 <span class="optional">(선택)</span></label>
-      <input class="text-input" id="item-memo" name="memo" type="text" maxlength="100" placeholder="예: 저지방, 1+1이면 두 개" enterkeyhint="done">
-    </div>
-    <button type="submit" class="btn btn-primary add-btn" id="add-btn">추가</button>
+    <button type="button" class="details-toggle" id="details-toggle" data-icon="sliders" aria-expanded="false" aria-controls="add-details" aria-label="수량·가격·메모 더 적기"></button>
+    <button type="submit" class="btn btn-primary add-btn" id="add-btn" data-icon="plus">추가</button>
     <p class="form-msg" id="form-msg" aria-live="polite"></p>
   </form>
 
-  <section class="card list-card" aria-labelledby="list-title">
-    <div class="list-head">
-      <h2 id="list-title">목록 <span class="count" id="count"></span></h2>
-      <button type="button" class="btn btn-ghost" id="clear-done" disabled>구매 완료 정리</button>
+  <nav class="tabs" id="tabs" aria-label="목록 고르기">
+    <div class="tab-row" id="tab-row">
+      <button type="button" class="tab tab-new" id="new-list-btn" data-icon="plus">새 목록</button>
     </div>
-    <ul class="items" id="items" aria-labelledby="list-title"></ul>
-    <p class="empty" id="empty">아직 적은 게 없어요. 위 칸에 살 것을 적고 <strong>추가</strong>를 누르세요.</p>
+    <form class="list-form" id="list-form" novalidate autocomplete="off" hidden>
+      <label for="list-name-input" id="list-form-label">새 목록 이름</label>
+      <div class="list-form-row">
+        <input class="text-input" id="list-name-input" type="text" maxlength="20" placeholder="예: 다이소" aria-describedby="list-form-error">
+        <button type="submit" class="btn btn-primary" id="list-form-ok">만들기</button>
+        <button type="button" class="btn btn-plain" id="list-form-cancel">취소</button>
+      </div>
+      <p class="field-error" id="list-form-error" role="alert"></p>
+    </form>
+  </nav>
+
+  <section class="sheet" id="sheet" aria-labelledby="list-title">
+    <p class="banner" id="storage-banner" role="alert" hidden></p>
+    <div class="hero" id="hero">
+      <div class="hero-top">
+        <h2 class="list-name" id="list-title">마트</h2>
+        <div class="hero-tools">
+          <button type="button" class="icon-btn" id="rename-list-btn" data-icon="edit" aria-label="목록 이름 바꾸기" title="목록 이름 바꾸기"></button>
+          <button type="button" class="icon-btn danger" id="delete-list-btn" data-icon="trash" aria-label="목록 삭제" title="목록 삭제"></button>
+        </div>
+        <button type="button" class="btn btn-primary mode-btn" id="mode-btn" data-icon="cart">장보기 시작</button>
+      </div>
+      <div class="hero-nums" id="hero-nums">
+        <p class="left" id="hero-left"><b id="left-n">0</b><span id="left-unit">개 남음</span></p>
+        <p class="est" id="hero-est" hidden><span class="est-label">예상</span><b id="est-n">0</b><span class="est-unit">원</span></p>
+      </div>
+      <div class="route" id="route" role="progressbar" aria-label="장보기 진행" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+      <p class="stats" id="hero-stats"></p>
+    </div>
+    <div class="groups" id="groups"></div>
+    <section class="done-group" id="done-group" aria-labelledby="done-toggle" hidden>
+      <div class="done-head">
+        <button type="button" class="done-toggle" id="done-toggle" aria-expanded="false" aria-controls="done-items" data-icon-end="chevron">담은 것 <span class="done-count" id="done-count">0</span></button>
+        <span class="done-total" id="done-total"></span>
+        <button type="button" class="btn btn-ghost" id="clear-done" aria-describedby="clear-note">구매 완료 정리</button>
+      </div>
+      <p class="clear-note" id="clear-note" hidden>정리하면 목록에서 빠지고 ‘다시 담기’에 남아요.</p>
+      <ul class="items done-items" id="done-items" aria-label="담은 것" hidden></ul>
+    </section>
+    <div class="empty" id="empty">
+      <p class="empty-title">살 것을 적어 보세요</p>
+      <p>적은 것은 아래 구역별로 묶여, 마트를 도는 순서대로 놓여요. 쉼표로 여러 개를 한 번에 적어도 돼요. 예: <span class="empty-example">우유 2, 계란, 사과 3개</span></p>
+      <ol class="route-legend" id="route-legend" aria-label="정리되는 구역 순서"></ol>
+    </div>
   </section>
 
-  <p class="hint">목록은 이 브라우저에만 저장됩니다 · 지운 항목은 <kbd>Ctrl</kbd>+<kbd>Z</kbd>로 되돌릴 수 있어요</p>
+  <aside class="tools" id="tools" aria-label="장보기 도구">
+    <section class="tool" aria-labelledby="picks-title">
+      <h2 id="picks-title">다시 담기</h2>
+      <div class="picks-block" id="picks-frequent-wrap" hidden>
+        <h3>자주 사는 것</h3>
+        <ul class="chips" id="picks-frequent"></ul>
+      </div>
+      <div class="picks-block" id="picks-recent-wrap" hidden>
+        <h3>최근 산 것</h3>
+        <ul class="chips" id="picks-recent"></ul>
+      </div>
+      <p class="tool-note" id="picks-empty">장을 보고 ‘구매 완료 정리’를 누르면 산 것이 여기 모여요. 한 번 누르면 다시 담겨요.</p>
+    </section>
+    <section class="tool" aria-labelledby="budget-title">
+      <h2 id="budget-title">예산</h2>
+      <form class="inline-form" id="budget-form" novalidate autocomplete="off">
+        <div class="won">
+          <label for="budget-input" class="sr-only">이 목록 예산</label>
+          <input class="text-input" id="budget-input" type="text" inputmode="numeric" maxlength="14" placeholder="예: 50,000" aria-describedby="budget-msg">
+          <span class="won-unit" aria-hidden="true">원</span>
+        </div>
+        <button type="submit" class="btn btn-plain" id="budget-btn">정하기</button>
+      </form>
+      <p class="tool-note" id="budget-msg" aria-live="polite"></p>
+    </section>
+    <section class="tool" aria-labelledby="bulk-title">
+      <h2 id="bulk-title">여러 개 한 번에 추가</h2>
+      <form class="bulk-form" id="bulk-form" novalidate autocomplete="off">
+        <label for="bulk-input" class="sr-only">한 번에 추가할 것 (쉼표나 줄바꿈으로 나눔)</label>
+        <textarea id="bulk-input" rows="3" placeholder="우유 2, 계란, 사과 3개&#10;한 줄에 하나씩 적어도 돼요"></textarea>
+        <button type="submit" class="btn btn-plain" id="bulk-btn" data-icon="plus">모두 추가</button>
+      </form>
+    </section>
+    <section class="tool" aria-labelledby="send-title">
+      <h2 id="send-title">목록 보내기</h2>
+      <div class="send-row">
+        <button type="button" class="btn btn-plain" id="copy-btn" data-icon="copy">텍스트로 복사</button>
+        <button type="button" class="btn btn-plain" id="share-btn" data-icon="share" hidden>공유</button>
+      </div>
+      <p class="tool-note">남은 것만 구역별로 적혀요. 받은 글을 ‘여러 개 한 번에 추가’에 붙여 넣으면 그대로 들어가요.</p>
+    </section>
+    <section class="tool keys" aria-labelledby="keys-title">
+      <h2 id="keys-title">키보드</h2>
+      <ul>
+        <li><kbd>/</kbd> 이름 칸으로 가기</li>
+        <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> 지운 것 되돌리기</li>
+        <li><kbd>Esc</kbd> 수정 취소, 장보기 모드 끝내기</li>
+      </ul>
+      <p class="tool-note">목록은 이 브라우저에만 저장돼요.</p>
+    </section>
+  </aside>
   <noscript><p class="banner">이 앱은 자바스크립트가 켜져 있어야 동작합니다.</p></noscript>
+</div>
+
+<div class="shop-bar" id="shop-bar" hidden>
+  <p class="wake" id="wake-status" aria-live="polite"></p>
+  <button type="button" class="btn btn-primary btn-big" id="exit-mode-btn">장보기 끝내기</button>
 </div>
 
 <div class="toast" id="toast">
   <span class="toast-msg" id="toast-msg"></span>
   <button type="button" id="toast-undo">되돌리기</button>
-  <button type="button" class="toast-close" id="toast-close" aria-label="알림 닫기">×</button>
+  <button type="button" class="toast-close" id="toast-close" data-icon="close" aria-label="알림 닫기"></button>
 </div>
 <p class="sr-only" id="announcer" aria-live="polite"></p>
 
 <script>
 // ==== core:start ====
 // 화면과 무관한 목록 로직. tests/shopping_core.test.js가 이 구간만 잘라 node로 검사한다.
-// 모든 함수는 원래 배열을 바꾸지 않고 새 배열을 돌려준다.
+// 모든 함수는 받은 배열·객체를 바꾸지 않고 새것을 돌려준다(불변).
 var ShoppingCore = (function () {
   'use strict';
 
@@ -323,9 +673,85 @@ var ShoppingCore = (function () {
   var MEMO_MAX = 100;
   var QTY_MIN = 1;
   var QTY_MAX = 999;
+  var PRICE_MAX = 10000000;    // 한 개 가격: 1천만 원까지
+  var BUDGET_MAX = 100000000;  // 예산: 1억 원까지
+  var LIST_NAME_MAX = 20;
+  var LISTS_MAX = 20;
+  var HISTORY_MAX = 200;
+  var PREFS_MAX = 300;
+  var BULK_MAX = 100;
+  var DEFAULT_LIST_NAME = '마트';
+
+  // 매장 구역. 배열 순서 = 마트를 도는 순서(입구 쪽 신선 식품 → 계산대 쪽 생활용품)
+  var AISLES = [
+    { id: 'produce', name: '채소·과일' },
+    { id: 'meat', name: '정육·수산' },
+    { id: 'dairy', name: '유제품·계란' },
+    { id: 'bakery', name: '베이커리·간식' },
+    { id: 'pantry', name: '가공식품·양념' },
+    { id: 'frozen', name: '냉동' },
+    { id: 'drinks', name: '음료' },
+    { id: 'household', name: '생활용품' },
+    { id: 'etc', name: '기타' }
+  ];
+
+  // 구역 사전. 이름 안에서 찾은 낱말 가운데 가장 뒤에서 끝나는 것을 고른다(한국어 합성어는 뒤가 중심: 사과주스 → 주스).
+  // 한 글자 낱말(배·파·김…)은 낱말 전체이거나 낱말 끝일 때만 본다(배터리 ≠ 배, 통닭 = 닭).
+  // etc의 낱말은 잘못 걸리는 것을 막는 용도다(장난감 ≠ 감).
+  var KEYWORDS = {
+    produce: '채소 야채 과일 사과 배 귤 감귤 한라봉 천혜향 레드향 오렌지 레몬 라임 자몽 바나나 딸기 포도 청포도 샤인머스캣 ' +
+      '수박 참외 멜론 복숭아 자두 살구 체리 블루베리 키위 망고 파인애플 아보카도 감 홍시 곶감 석류 무화과 토마토 방울토마토 ' +
+      '감자 고구마 양파 대파 쪽파 파 마늘 다진마늘 생강 고추 청양고추 풋고추 꽈리고추 파프리카 피망 오이 호박 애호박 단호박 ' +
+      '가지 당근 무 배추 알배추 양배추 상추 깻잎 시금치 부추 미나리 쑥갓 브로콜리 콜리플라워 양상추 샐러드 버섯 표고 ' +
+      '팽이버섯 새송이 느타리 양송이 콩나물 숙주 나물 고사리 도라지 연근 우엉 옥수수 아스파라거스 셀러리 비트 케일 ' +
+      '루꼴라 바질 청경채 열무 밤 대추 apple banana eggplant watermelon',
+    meat: '고기 소고기 쇠고기 한우 돼지고기 삼겹살 오겹살 목살 항정살 가브리살 앞다리살 뒷다리살 갈비 갈비살 등심 안심 ' +
+      '채끝 차돌박이 우삼겹 불고기 다짐육 사골 수육 족발 닭 닭고기 생닭 통닭 닭가슴살 닭다리 닭봉 닭날개 닭볶음탕 ' +
+      '오리 훈제오리 양고기 생선 고등어 갈치 삼치 꽁치 연어 참치회 회 광어 우럭 도미 조기 굴비 명태 동태 코다리 황태 ' +
+      '대구 오징어 낙지 쭈꾸미 주꾸미 문어 새우 꽃게 대게 게 조개 바지락 홍합 굴 전복 가리비 멸치 장어 해물 해산물 ' +
+      '미역 다시마 meat beef pork chicken fish',
+    dairy: '우유 저지방우유 두유 요거트 요구르트 요플레 야쿠르트 치즈 슬라이스치즈 모짜렐라 버터 생크림 휘핑크림 ' +
+      '크림치즈 연유 분유 계란 달걀 유정란 메추리알 두부 순두부 연두부 유부 마가린 milk cheese butter egg yogurt',
+    bakery: '빵 식빵 모닝빵 바게트 베이글 크루아상 소금빵 케이크 케익 머핀 도넛 도너츠 와플 카스텔라 과자 쿠키 ' +
+      '비스킷 크래커 초콜릿 초콜렛 초코 초코파이 사탕 젤리 껌 감자칩 나초 칩 팝콘 프레첼 새우깡 빼빼로 약과 ' +
+      '강정 마카롱 스낵 간식 bread snack cookie chocolate',
+    pantry: '라면 컵라면 국수 소면 중면 칼국수 냉면 파스타 스파게티 우동 당면 쌀 찹쌀 현미 잡곡 흑미 즉석밥 햇반 ' +
+      '오트밀 시리얼 밀가루 부침가루 튀김가루 빵가루 설탕 소금 후추 간장 진간장 국간장 된장 고추장 쌈장 춘장 고춧가루 ' +
+      '참기름 들기름 식용유 올리브유 카놀라유 포도씨유 식초 물엿 올리고당 꿀 잼 케첩 케찹 마요네즈 머스타드 굴소스 ' +
+      '소스 드레싱 카레 짜장 통조림 참치 캔햄 스팸 햄 소시지 비엔나 베이컨 어묵 맛살 게맛살 김 김자반 김치 깍두기 ' +
+      '단무지 장아찌 피클 반찬 김밥 떡 떡국떡 떡볶이 견과 아몬드 땅콩 호두 캐슈넛 깨 참깨 들깨 콩 팥 다시다 미원 ' +
+      '맛술 미림 육수 국 죽 수프 스프 레토르트 밀키트 누룽지 pasta ramen rice sauce',
+    frozen: '냉동 만두 물만두 군만두 왕만두 아이스크림 아이스바 빙과 얼음 돈가스 돈까스 너겟 치킨너겟 피자 핫도그 ' +
+      '볶음밥 동그랑땡 떡갈비 튀김 감자튀김 새우튀김 붕어빵',
+    drinks: '물 생수 탄산수 음료 음료수 주스 쥬스 콜라 사이다 탄산 커피 원두 커피믹스 캡슐커피 아메리카노 라떼 녹차 ' +
+      '홍차 보리차 옥수수차 우롱차 차 티백 아이스티 이온음료 포카리 게토레이 에너지드링크 드링크 식혜 수정과 에이드 ' +
+      '스무디 맥주 소주 와인 막걸리 위스키 사케 하이볼 술 water juice coffee cola coke beer wine',
+    household: '휴지 화장지 두루마리 키친타월 키친타올 물티슈 티슈 세제 주방세제 세탁세제 섬유유연제 유연제 표백제 ' +
+      '락스 샴푸 린스 컨디셔너 트리트먼트 바디워시 비누 핸드워시 치약 칫솔 치실 가글 면도기 면도날 면봉 화장솜 ' +
+      '생리대 기저귀 랩 비닐랩 호일 쿠킹호일 지퍼백 위생백 비닐봉지 위생장갑 고무장갑 종량제 쓰레기봉투 수세미 행주 ' +
+      '스펀지 건전지 배터리 전구 마스크 방향제 탈취제 살충제 모기향 로션 선크림 핸드크림 수건 양말 테이프 우산 종이컵 ' +
+      '일회용 빨대 나무젓가락 이쑤시개 청소포 물걸레 세정제 클렌징 폼클렌징 볼펜 노트 공책 문구 tissue soap shampoo detergent',
+    etc: '장난감 자동차 택배 선물 담배 소파 화분'
+  };
+
+  var KEYWORD_INDEX = (function () {
+    var out = [];
+    Object.keys(KEYWORDS).forEach(function (aisle) {
+      KEYWORDS[aisle].split(' ').forEach(function (word) {
+        if (word) out.push({ word: word, aisle: aisle });
+      });
+    });
+    return out;
+  })();
+
+  var PARTICLES = ['이랑', '하고', '까지', '으로', '에서', '을', '를', '이', '가', '은', '는', '도', '만', '랑', '와', '과', '의', '로', '좀', '요'];
 
   function makeId() {
     return 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+
+  function makeListId() {
+    return 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   }
 
   // 앞뒤 공백 제거, 연속 공백·줄바꿈을 한 칸으로, 유니코드 정규화(NFC), 최대 길이(글자 기준)
@@ -345,6 +771,33 @@ var ShoppingCore = (function () {
     return cleanText(name, NAME_MAX).toLowerCase();
   }
 
+  function assign(base, patch) {
+    var out = {};
+    var k;
+    for (k in base) if (Object.prototype.hasOwnProperty.call(base, k)) out[k] = base[k];
+    for (k in patch) if (Object.prototype.hasOwnProperty.call(patch, k)) out[k] = patch[k];
+    return out;
+  }
+
+  function aislePos(id) {
+    for (var i = 0; i < AISLES.length; i++) if (AISLES[i].id === id) return i;
+    return -1;
+  }
+
+  function isAisle(id) { return typeof id === 'string' && aislePos(id) !== -1; }
+
+  function aisleName(id) {
+    var i = aislePos(id);
+    return i === -1 ? AISLES[AISLES.length - 1].name : AISLES[i].name;
+  }
+
+  // 1234567 → '1,234,567'
+  function formatNumber(n) {
+    return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  function formatWon(n) { return formatNumber(n) + '원'; }
+
   function parseQty(value) {
     if (value == null || String(value).trim() === '') return { ok: true, value: QTY_MIN };
     var n = Number(String(value).trim());
@@ -353,6 +806,20 @@ var ShoppingCore = (function () {
     }
     return { ok: true, value: n };
   }
+
+  // 돈 입력: '3,500' '3500원' ' 3500 ' 모두 3500. 비우면 null(모름)
+  function parseWon(value, max, label) {
+    if (value == null) return { ok: true, value: null };
+    var s = String(value).replace(/[\s,원₩]/g, '');
+    if (s === '') return { ok: true, value: null };
+    if (!/^\d+$/.test(s)) return { ok: false, error: label + '은 숫자로만 적어 주세요. 예: 3,500' };
+    var n = Number(s);
+    if (n < 1 || n > max) return { ok: false, error: label + '은 1원부터 ' + formatWon(max) + ' 사이로 적어 주세요.' };
+    return { ok: true, value: n };
+  }
+
+  function parsePrice(value) { return parseWon(value, PRICE_MAX, '가격'); }
+  function parseBudget(value) { return parseWon(value, BUDGET_MAX, '예산'); }
 
   // 마지막 글자에 받침이 있는지: true / false / 알 수 없음(null)
   function hasFinalConsonant(word) {
@@ -374,13 +841,83 @@ var ShoppingCore = (function () {
     return '‘' + cleanText(word) + '’' + tail;
   }
 
+  // ---------- 구역 자동 분류 ----------
+  function stripParticle(token) {
+    for (var i = 0; i < PARTICLES.length; i++) {
+      var p = PARTICLES[i];
+      if (token.length > p.length && token.slice(-p.length) === p) return token.slice(0, -p.length);
+    }
+    return token;
+  }
+
+  function tokens(key) {
+    var out = [];
+    var re = /[^\s,·/()[\]]+/g;
+    var m;
+    while ((m = re.exec(key))) {
+      out.push({ text: m[0], start: m.index });
+      var stripped = stripParticle(m[0]);
+      if (stripped !== m[0]) out.push({ text: stripped, start: m.index });
+    }
+    return out;
+  }
+
+  function findPref(prefs, key) {
+    if (!prefs) return '';
+    for (var i = 0; i < prefs.length; i++) if (prefs[i].key === key) return prefs[i].aisle;
+    return '';
+  }
+
+  // 이름 → 구역 id. prefs(사용자가 고친 기록)가 있으면 그것이 먼저다.
+  function classifyAisle(name, prefs) {
+    var key = nameKey(name);
+    if (!key) return 'etc';
+    var pref = findPref(prefs, key);
+    if (isAisle(pref)) return pref;
+    if (key.indexOf('냉동') !== -1) return 'frozen'; // '냉동 블루베리'는 냉동 칸에 있다
+    var toks = tokens(key);
+    var best = null;
+    KEYWORD_INDEX.forEach(function (k) {
+      var end = -1;
+      if (k.word.length > 1) {
+        var at = key.lastIndexOf(k.word);
+        if (at !== -1) end = at + k.word.length;
+      } else {
+        toks.forEach(function (t) {
+          if (t.text.slice(-1) === k.word) end = Math.max(end, t.start + t.text.length);
+        });
+      }
+      if (end === -1) return;
+      if (!best || end > best.end || (end === best.end && k.word.length > best.len)) {
+        best = { end: end, len: k.word.length, aisle: k.aisle };
+      }
+    });
+    return best ? best.aisle : 'etc';
+  }
+
+  // 사용자가 구역을 고치면 기억한다. 사전 분류와 같으면 기록을 지운다(목록을 작게 유지).
+  function rememberAisle(prefs, name, aisle) {
+    var key = nameKey(name);
+    var list = (prefs || []).filter(function (p) { return p.key !== key; });
+    if (!key || !isAisle(aisle)) return prefs || [];
+    if (classifyAisle(name) !== aisle) list.push({ key: key, aisle: aisle });
+    if (list.length > PREFS_MAX) list = list.slice(list.length - PREFS_MAX);
+    return list;
+  }
+
+  // ---------- 아이템 ----------
   function validateInput(input) {
     input = input || {};
     var name = cleanText(input.name, NAME_MAX);
     if (!name) return { ok: false, field: 'name', error: '아이템 이름을 적어 주세요.' };
     var q = parseQty(input.qty);
     if (!q.ok) return { ok: false, field: 'qty', error: q.error };
-    return { ok: true, value: { name: name, qty: q.value, memo: cleanText(input.memo, MEMO_MAX) } };
+    var p = parsePrice(input.price);
+    if (!p.ok) return { ok: false, field: 'price', error: p.error };
+    return {
+      ok: true,
+      value: { name: name, qty: q.value, memo: cleanText(input.memo, MEMO_MAX), price: p.value, aisle: isAisle(input.aisle) ? input.aisle : '' }
+    };
   }
 
   function indexById(items, id) {
@@ -402,17 +939,10 @@ var ShoppingCore = (function () {
     return copy;
   }
 
-  function assign(base, patch) {
-    var out = {};
-    var k;
-    for (k in base) if (Object.prototype.hasOwnProperty.call(base, k)) out[k] = base[k];
-    for (k in patch) if (Object.prototype.hasOwnProperty.call(patch, k)) out[k] = patch[k];
-    return out;
-  }
-
   // 추가. 같은 이름이 이미 있으면 새로 만들지 않는다.
   //  - 아직 안 산 항목이면 수량을 더한다(kind: 'merged')
   //  - 이미 산(체크한) 항목이면 체크를 풀고 새 수량으로 바꾼다(kind: 'reactivated')
+  // 구역은 input.aisle(직접 고른 것) → options.prefs(기억한 것) → 사전 순으로 정한다.
   function addItem(items, input, options) {
     options = options || {};
     var v = validateInput(input);
@@ -425,18 +955,25 @@ var ShoppingCore = (function () {
         name: value.name,
         qty: value.qty,
         memo: value.memo,
+        price: value.price,
+        aisle: value.aisle || classifyAisle(value.name, options.prefs),
         done: false,
         createdAt: options.now != null ? options.now : Date.now()
       };
       return { ok: true, kind: 'added', item: item, items: items.concat([item]) };
     }
     var old = items[idx];
+    var patch = {
+      memo: value.memo || old.memo,
+      price: value.price != null ? value.price : (old.price != null ? old.price : null),
+      aisle: value.aisle || old.aisle
+    };
     var next;
     if (!old.done) {
-      next = assign(old, { qty: Math.min(QTY_MAX, old.qty + value.qty), memo: value.memo || old.memo });
+      next = assign(old, assign(patch, { qty: Math.min(QTY_MAX, old.qty + value.qty) }));
       return { ok: true, kind: 'merged', item: next, items: replaceAt(items, idx, next) };
     }
-    next = assign(old, { done: false, qty: value.qty, memo: value.memo || old.memo });
+    next = assign(old, assign(patch, { done: false, qty: value.qty }));
     return { ok: true, kind: 'reactivated', item: next, items: replaceAt(items, idx, next) };
   }
 
@@ -448,7 +985,10 @@ var ShoppingCore = (function () {
     return replaceAt(items, idx, assign(items[idx], { done: value }));
   }
 
-  function updateItem(items, id, input) {
+  // 수정. input.price를 아예 주지 않으면(undefined) 원래 가격을 둔다.
+  // 구역을 주지 않고 이름만 바꾸면 새 이름으로 다시 분류한다.
+  function updateItem(items, id, input, options) {
+    options = options || {};
     var idx = indexById(items, id);
     if (idx === -1) return { ok: false, field: 'name', error: '이 아이템은 이미 지워졌어요.', items: items };
     var v = validateInput(input);
@@ -456,7 +996,16 @@ var ShoppingCore = (function () {
     if (indexByName(items, v.value.name, id) !== -1) {
       return { ok: false, field: 'name', error: quoted(v.value.name, '은/는') + ' 이미 목록에 있어요.', items: items };
     }
-    var next = assign(items[idx], v.value);
+    var old = items[idx];
+    var value = v.value;
+    var renamed = nameKey(value.name) !== nameKey(old.name);
+    var next = assign(old, {
+      name: value.name,
+      qty: value.qty,
+      memo: value.memo,
+      price: input && input.price !== undefined ? value.price : (old.price != null ? old.price : null),
+      aisle: value.aisle || (renamed ? classifyAisle(value.name, options.prefs) : old.aisle)
+    });
     return { ok: true, item: next, items: replaceAt(items, idx, next) };
   }
 
@@ -497,18 +1046,333 @@ var ShoppingCore = (function () {
     return { total: items.length, done: done, left: items.length - done };
   }
 
-  function serialize(items) {
-    return JSON.stringify({ version: 1, items: items });
+  // ---------- 돈 ----------
+  function itemTotal(item) {
+    return item && item.price != null ? item.price * item.qty : null;
   }
 
-  // 저장된 문자열을 읽는다. 망가진 값은 버리고, 강의 예제처럼 { text, completed } 형식도 받아 준다.
-  function parse(text, options) {
+  function sumOf(items) {
+    var sum = 0;
+    items.forEach(function (item) { var t = itemTotal(item); if (t != null) sum += t; });
+    return sum;
+  }
+
+  // 개수와 금액. estimate = 가격을 적은 것 전체, cart = 그중 담은 것, remaining = 아직 안 담은 것
+  function summarize(items, budget) {
+    var s = { total: items.length, done: 0, left: 0, estimate: 0, cart: 0, remaining: 0, unpriced: 0, budget: budget || null, over: 0, budgetLeft: null };
+    items.forEach(function (item) {
+      if (item.done) s.done += 1;
+      var t = itemTotal(item);
+      if (t == null) { if (!item.done) s.unpriced += 1; return; }
+      s.estimate += t;
+      if (item.done) s.cart += t;
+      else s.remaining += t;
+    });
+    s.left = s.total - s.done;
+    if (s.budget) {
+      s.over = Math.max(0, s.estimate - s.budget);
+      s.budgetLeft = Math.max(0, s.budget - s.estimate);
+    }
+    return s;
+  }
+
+  // ---------- 구역별 묶기 ----------
+  // groups: 안 산 것, 도는 순서대로, 빈 구역은 뺌 / done: 담은 것(역시 구역 순서)
+  function groupByAisle(items) {
+    var todo = {};
+    var done = {};
+    AISLES.forEach(function (a) { todo[a.id] = []; done[a.id] = []; });
+    items.forEach(function (item) {
+      var id = isAisle(item.aisle) ? item.aisle : 'etc';
+      (item.done ? done : todo)[id].push(item);
+    });
+    var groups = [];
+    var doneList = [];
+    AISLES.forEach(function (a) {
+      if (todo[a.id].length) groups.push({ id: a.id, name: a.name, items: todo[a.id], sum: sumOf(todo[a.id]) });
+      doneList = doneList.concat(done[a.id]);
+    });
+    return { groups: groups, done: doneList };
+  }
+
+  // 진행 막대 칸: 아이템이 있는 구역마다 { id, name, total, done }
+  function routeSegments(items) {
+    var segs = AISLES.map(function (a) { return { id: a.id, name: a.name, total: 0, done: 0 }; });
+    items.forEach(function (item) {
+      var i = aislePos(item.aisle);
+      if (i === -1) i = AISLES.length - 1;
+      segs[i].total += 1;
+      if (item.done) segs[i].done += 1;
+    });
+    return segs.filter(function (s) { return s.total > 0; });
+  }
+
+  // ---------- 산 것 기록 ----------
+  // 기록 한 줄: { key, name, count, lastAt, aisle, price, qty }. '구매 완료 정리'로 지운 것을 산 것으로 센다.
+  function recordPurchases(history, bought, now) {
+    var list = (history || []).slice();
+    bought.forEach(function (item) {
+      var key = nameKey(item.name);
+      if (!key) return;
+      var idx = -1;
+      for (var i = 0; i < list.length; i++) if (list[i].key === key) { idx = i; break; }
+      var prev = idx === -1 ? null : list[idx];
+      var entry = {
+        key: key,
+        name: item.name,
+        count: (prev ? prev.count : 0) + 1,
+        lastAt: now,
+        aisle: isAisle(item.aisle) ? item.aisle : (prev ? prev.aisle : classifyAisle(item.name)),
+        price: item.price != null ? item.price : (prev ? prev.price : null),
+        qty: item.qty || QTY_MIN
+      };
+      if (idx === -1) list.push(entry);
+      else list[idx] = entry;
+    });
+    if (list.length > HISTORY_MAX) {
+      list = list.slice().sort(function (a, b) { return b.lastAt - a.lastAt; }).slice(0, HISTORY_MAX);
+    }
+    return list;
+  }
+
+  // 다시 담기 칩: frequent = 2번 이상 산 것(많이 산 순), recent = 나머지(최근 순). 지금 살 것에 있는 이름은 뺀다.
+  function quickPicks(history, items, limit) {
+    limit = limit || 8;
+    var active = {};
+    (items || []).forEach(function (item) { if (!item.done) active['k:' + nameKey(item.name)] = true; });
+    var pool = (history || []).filter(function (e) { return !active['k:' + e.key]; });
+    var frequent = pool.filter(function (e) { return e.count >= 2; })
+      .sort(function (a, b) { return b.count - a.count || b.lastAt - a.lastAt; })
+      .slice(0, limit);
+    var used = {};
+    frequent.forEach(function (e) { used['k:' + e.key] = true; });
+    var recent = pool.filter(function (e) { return !used['k:' + e.key]; })
+      .sort(function (a, b) { return b.lastAt - a.lastAt; })
+      .slice(0, limit);
+    return { frequent: frequent, recent: recent };
+  }
+
+  // ---------- 여러 개 한 번에 / 글로 보내기 ----------
+  var COUNT_UNITS = '개|봉지|봉투|봉|팩|병|캔|묶음|단|마리|판|통|박스|상자|포기|송이|모|컵|덩이|세트|줄';
+  var MEASURE_UNITS = '킬로그램|kg|g|ml|l|리터|그램|킬로|개입|구|입|인분|롤|장|매';
+  var NATIVE = { '한': 1, '하나': 1, '두': 2, '둘': 2, '세': 3, '셋': 3, '네': 4, '넷': 4, '다섯': 5, '여섯': 6, '일곱': 7, '여덟': 8, '아홉': 9, '열': 10 };
+  var BULLET_RE = /^(?:[-*•·▪◦□■☐☑✓✔]+|\[\s*[xXvV✓✔]?\s*\]|\d{1,2}[.)]\s)\s*/;
+  var RE_PAREN = /^(.*?\S)\s*\(([^()]*)\)$/;
+  var RE_PRICE = /^(.*?\S)\s*(\d{1,3}(?:,\d{3})+|\d+)\s*원$/;
+  var RE_TIMES = /^(.*?\S)\s*(?:\s[xX]|[×*])\s*(\d{1,4})$/;
+  var RE_COUNT = new RegExp('^(.*?\\S)\\s*(\\d{1,4})\\s*(?:' + COUNT_UNITS + ')$');
+  var RE_BARE = /^(.*?\S)\s+(\d{1,4})$/;
+  var RE_NATIVE = new RegExp('^(.*?\\S)\\s+(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\\s*(?:' + COUNT_UNITS + ')$');
+  var RE_NATIVE_BARE = /^(.*?\S)\s+(하나|둘|셋|넷)$/;
+  var RE_MEASURE = new RegExp('^(.*?\\S)\\s*(\\d+(?:\\.\\d+)?\\s*(?:' + MEASURE_UNITS + '))$', 'i');
+
+  // 한 줄 → { name, qty, memo, price }. '사과 3개 (작은 걸로)', '우유 x2', '라면 5봉지', '삼겹살 600g', '우유 두 개', '계란 1,500원'
+  function parseLine(text) {
+    var s = cleanText(text);
+    for (var b = 0; b < 3 && BULLET_RE.test(s); b++) s = s.replace(BULLET_RE, '').trim(); // '- [ ] 두부'처럼 겹친 글머리표
+    if (!s) return null;
+    var memo = '';
+    var price = null;
+    var qty = QTY_MIN;
+    var m = s.match(RE_PAREN);
+    if (m) { s = m[1]; memo = m[2]; }
+    m = s.match(RE_PRICE);
+    if (m) {
+      var p = parsePrice(m[2]);
+      if (p.ok && p.value != null) { price = p.value; s = m[1]; }
+    }
+    if ((m = s.match(RE_TIMES)) || (m = s.match(RE_COUNT)) || (m = s.match(RE_BARE))) {
+      s = m[1];
+      qty = Number(m[2]);
+    } else if ((m = s.match(RE_NATIVE)) || (m = s.match(RE_NATIVE_BARE))) {
+      s = m[1];
+      qty = NATIVE[m[2]];
+    }
+    m = s.match(RE_MEASURE);
+    if (m) {
+      s = m[1];
+      memo = m[2].replace(/\s+/g, '') + (memo ? ' ' + memo : '');
+    }
+    var name = cleanText(s, NAME_MAX);
+    if (!name) return null;
+    return { name: name, qty: Math.max(QTY_MIN, Math.min(QTY_MAX, qty || QTY_MIN)), memo: cleanText(memo, MEMO_MAX), price: price };
+  }
+
+  // 여러 줄·쉼표 글 → 항목 배열. '[채소·과일]' 같은 머리 줄과 '#' 줄은 건너뛴다. 1,500처럼 천 단위 쉼표는 나누지 않는다.
+  function parseBulk(text) {
+    var out = [];
+    String(text == null ? '' : text).split(/\r\n|\r|\n/).forEach(function (line) {
+      var t = line.trim();
+      if (!t || /^\[[^\]]{2,}\]/.test(t) || t.charAt(0) === '#') return;
+      t.split(/[;；，、]|,(?!\d{3}(?:\D|$))/).forEach(function (part) {
+        if (out.length >= BULK_MAX) return;
+        var e = parseLine(part);
+        if (e) out.push(e);
+      });
+    });
+    return out;
+  }
+
+  // 여러 개 추가. changes = [{ id, before }]: before가 null이면 새로 생긴 것(되돌리기에 씀)
+  function addMany(items, entries, options) {
+    var current = items;
+    var changes = [];
+    var seen = {};
+    var added = 0;
+    var merged = 0;
+    (entries || []).forEach(function (entry) {
+      var at = indexByName(current, entry && entry.name);
+      var prev = at === -1 ? null : current[at];
+      var r = addItem(current, entry, options);
+      if (!r.ok) return;
+      if (!seen['k:' + r.item.id]) {
+        seen['k:' + r.item.id] = true;
+        changes.push({ id: r.item.id, before: prev });
+      }
+      if (r.kind === 'added') added += 1;
+      else merged += 1;
+      current = r.items;
+    });
+    return { items: current, changes: changes, added: added, merged: merged, total: added + merged };
+  }
+
+  function revertChanges(items, changes) {
+    var copy = items.slice();
+    changes.slice().reverse().forEach(function (c) {
+      var idx = indexById(copy, c.id);
+      if (c.before == null) {
+        if (idx !== -1) copy.splice(idx, 1);
+      } else if (idx !== -1) {
+        copy[idx] = c.before;
+      } else {
+        copy.push(c.before);
+      }
+    });
+    return copy;
+  }
+
+  function lineText(item) {
+    return item.name + (item.qty !== 1 ? ' ' + item.qty + '개' : '') + (item.memo ? ' (' + item.memo + ')' : '');
+  }
+
+  // 메신저에 붙여 넣을 글. 남은 것만, 구역별로. parseBulk에 다시 넣으면 같은 항목이 된다.
+  function formatListText(listName, items) {
+    var s = summarize(items, null);
+    var head = '[' + (cleanText(listName, LIST_NAME_MAX) || DEFAULT_LIST_NAME) + '] ';
+    if (!s.left) return head + '살 것이 없어요';
+    head += '살 것 ' + s.left + '개';
+    if (s.remaining > 0) head += ', 예상 ' + formatWon(s.remaining);
+    var lines = [head];
+    groupByAisle(items).groups.forEach(function (g) {
+      lines.push('');
+      lines.push('[' + g.name + ']');
+      g.items.forEach(function (item) { lines.push('- ' + lineText(item)); });
+    });
+    return lines.join('\n');
+  }
+
+  // ---------- 여러 목록(전체 상태) ----------
+  // 상태: { version: 2, activeListId, lists: [{ id, name, budget, items }], history, aislePrefs }
+  function emptyState(options) {
     options = options || {};
-    if (text == null || text === '') return { items: [] };
-    var data;
-    try { data = JSON.parse(text); } catch (e) { return { items: [], error: 'corrupt' }; }
-    var list = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : null);
-    if (!list) return { items: [], error: 'corrupt' };
+    var id = (options.newListId || makeListId)();
+    return { version: 2, activeListId: id, lists: [{ id: id, name: DEFAULT_LIST_NAME, budget: null, items: [] }], history: [], aislePrefs: [] };
+  }
+
+  function listIndex(state, id) {
+    for (var i = 0; i < state.lists.length; i++) if (state.lists[i].id === id) return i;
+    return -1;
+  }
+
+  function getList(state, id) {
+    var i = listIndex(state, id);
+    return i === -1 ? null : state.lists[i];
+  }
+
+  function activeList(state) {
+    return getList(state, state.activeListId) || state.lists[0];
+  }
+
+  function patchState(state, patch) { return assign(state, patch); }
+
+  function setActiveList(state, id) {
+    if (listIndex(state, id) === -1 || state.activeListId === id) return state;
+    return assign(state, { activeListId: id });
+  }
+
+  function patchList(state, id, patch) {
+    var i = listIndex(state, id);
+    if (i === -1) return state;
+    var lists = state.lists.slice();
+    lists[i] = assign(lists[i], patch);
+    return assign(state, { lists: lists });
+  }
+
+  function setListItems(state, id, items) { return patchList(state, id, { items: items }); }
+
+  function checkListName(state, name, exceptId) {
+    var value = cleanText(name, LIST_NAME_MAX);
+    if (!value) return { ok: false, error: '목록 이름을 적어 주세요.' };
+    for (var i = 0; i < state.lists.length; i++) {
+      var l = state.lists[i];
+      if (l.id !== exceptId && l.name.toLowerCase() === value.toLowerCase()) {
+        return { ok: false, error: quoted(value, '은/는') + ' 이미 있는 목록 이름이에요.' };
+      }
+    }
+    return { ok: true, value: value };
+  }
+
+  function createList(state, name, options) {
+    options = options || {};
+    if (state.lists.length >= LISTS_MAX) return { ok: false, error: '목록은 ' + LISTS_MAX + '개까지 만들 수 있어요.', state: state };
+    var v = checkListName(state, name);
+    if (!v.ok) return { ok: false, error: v.error, state: state };
+    var list = { id: (options.newListId || makeListId)(), name: v.value, budget: null, items: [] };
+    return { ok: true, list: list, state: assign(state, { lists: state.lists.concat([list]), activeListId: list.id }) };
+  }
+
+  function renameList(state, id, name) {
+    if (listIndex(state, id) === -1) return { ok: false, error: '이미 지워진 목록이에요.', state: state };
+    var v = checkListName(state, name, id);
+    if (!v.ok) return { ok: false, error: v.error, state: state };
+    return { ok: true, state: patchList(state, id, { name: v.value }) };
+  }
+
+  // 목록 지우기. 하나뿐이면 지우지 않는다. removed = { list, index } (되돌리기용)
+  function removeList(state, id) {
+    var idx = listIndex(state, id);
+    if (idx === -1) return { ok: false, error: '이미 지워진 목록이에요.', state: state };
+    if (state.lists.length <= 1) return { ok: false, error: '목록이 하나뿐이라 지울 수 없어요.', state: state };
+    var lists = state.lists.slice();
+    var gone = lists.splice(idx, 1)[0];
+    var active = state.activeListId === id ? lists[Math.min(idx, lists.length - 1)].id : state.activeListId;
+    return { ok: true, state: assign(state, { lists: lists, activeListId: active }), removed: { list: gone, index: idx } };
+  }
+
+  function restoreList(state, removed) {
+    if (!removed || !removed.list || listIndex(state, removed.list.id) !== -1) return state;
+    var lists = state.lists.slice();
+    lists.splice(Math.max(0, Math.min(removed.index, lists.length)), 0, removed.list);
+    return assign(state, { lists: lists, activeListId: removed.list.id });
+  }
+
+  function setBudget(state, id, value) {
+    if (listIndex(state, id) === -1) return { ok: false, error: '이미 지워진 목록이에요.', state: state };
+    var b = parseBudget(value);
+    if (!b.ok) return { ok: false, error: b.error, state: state };
+    return { ok: true, budget: b.value, state: patchList(state, id, { budget: b.value }) };
+  }
+
+  // ---------- 저장 형식 ----------
+  function safeId(value) {
+    if (value == null) return '';
+    var s = String(value);
+    return /^[A-Za-z0-9_-]{1,40}$/.test(s) ? s : '';
+  }
+
+  // 아이템 배열 다듬기: 망가진 항목은 버리고, 빠진 값은 채운다(가격 없음, 구역은 이름으로 분류)
+  function normalizeItems(list, options) {
+    options = options || {};
     var newId = options.newId || makeId;
     var seen = {};
     var items = [];
@@ -516,29 +1380,140 @@ var ShoppingCore = (function () {
       if (!raw || typeof raw !== 'object') return;
       var name = cleanText(raw.name != null ? raw.name : raw.text, NAME_MAX);
       if (!name) return;
-      var id = raw.id != null && raw.id !== '' ? String(raw.id) : '';
-      if (!id || seen[id]) id = newId();
-      seen[id] = true;
+      var id = safeId(raw.id);
+      if (!id || seen['k:' + id]) id = newId();
+      seen['k:' + id] = true;
       var q = parseQty(raw.qty);
+      var p = parsePrice(raw.price);
       items.push({
         id: id,
         name: name,
         qty: q.ok ? q.value : QTY_MIN,
         memo: cleanText(raw.memo, MEMO_MAX),
+        price: p.ok ? p.value : null,
+        aisle: isAisle(raw.aisle) ? raw.aisle : classifyAisle(name, options.prefs),
         done: raw.done === true || raw.completed === true || raw.checked === true,
         createdAt: typeof raw.createdAt === 'number' && isFinite(raw.createdAt) ? raw.createdAt : 0
       });
     });
-    return { items: items };
+    return items;
+  }
+
+  // v1(목록 하나) 형식 읽기: { version: 1, items } 또는 배열. 강의 예제의 { text, completed }도 받아 준다.
+  function parse(text, options) {
+    if (text == null || text === '') return { items: [] };
+    var data;
+    try { data = JSON.parse(text); } catch (e) { return { items: [], error: 'corrupt' }; }
+    var list = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : null);
+    if (!list) return { items: [], error: 'corrupt' };
+    return { items: normalizeItems(list, options) };
+  }
+
+  function normalizePrefs(raw) {
+    var out = [];
+    var seen = {};
+    (Array.isArray(raw) ? raw : []).forEach(function (p) {
+      if (!p || typeof p !== 'object') return;
+      var key = nameKey(p.key);
+      if (!key || !isAisle(p.aisle) || seen['k:' + key]) return;
+      seen['k:' + key] = true;
+      out.push({ key: key, aisle: p.aisle });
+    });
+    return out.slice(-PREFS_MAX);
+  }
+
+  function normalizeHistory(raw) {
+    var out = [];
+    var seen = {};
+    (Array.isArray(raw) ? raw : []).forEach(function (e) {
+      if (!e || typeof e !== 'object') return;
+      var name = cleanText(e.name, NAME_MAX);
+      var key = nameKey(name);
+      if (!key || seen['k:' + key]) return;
+      seen['k:' + key] = true;
+      var count = Math.floor(Number(e.count));
+      var p = parsePrice(e.price);
+      var q = parseQty(e.qty);
+      out.push({
+        key: key,
+        name: name,
+        count: isFinite(count) && count >= 1 ? count : 1,
+        lastAt: typeof e.lastAt === 'number' && isFinite(e.lastAt) ? e.lastAt : 0,
+        aisle: isAisle(e.aisle) ? e.aisle : classifyAisle(name),
+        price: p.ok ? p.value : null,
+        qty: q.ok ? q.value : QTY_MIN
+      });
+    });
+    if (out.length > HISTORY_MAX) out = out.sort(function (a, b) { return b.lastAt - a.lastAt; }).slice(0, HISTORY_MAX);
+    return out;
+  }
+
+  function normalizeState(data, options) {
+    options = options || {};
+    var newListId = options.newListId || makeListId;
+    var prefs = normalizePrefs(data.aislePrefs);
+    var seenId = {};
+    var seenName = {};
+    var lists = [];
+    data.lists.forEach(function (raw) {
+      if (!raw || typeof raw !== 'object' || lists.length >= LISTS_MAX) return;
+      var id = safeId(raw.id);
+      if (!id || seenId['k:' + id]) id = newListId();
+      seenId['k:' + id] = true;
+      var base = cleanText(raw.name, LIST_NAME_MAX) || '목록 ' + (lists.length + 1);
+      var name = base;
+      for (var n = 2; seenName['k:' + name.toLowerCase()]; n++) name = cleanText(base, LIST_NAME_MAX - 3) + ' ' + n;
+      seenName['k:' + name.toLowerCase()] = true;
+      var b = parseBudget(raw.budget);
+      lists.push({
+        id: id,
+        name: name,
+        budget: b.ok ? b.value : null,
+        items: normalizeItems(Array.isArray(raw.items) ? raw.items : [], { newId: options.newId, prefs: prefs })
+      });
+    });
+    if (!lists.length) return assign(emptyState(options), { history: normalizeHistory(data.history), aislePrefs: prefs });
+    var active = lists[0].id;
+    lists.forEach(function (l) { if (l.id === data.activeListId) active = l.id; });
+    return { version: 2, activeListId: active, lists: lists, history: normalizeHistory(data.history), aislePrefs: prefs };
+  }
+
+  function serializeState(state) {
+    return JSON.stringify({ version: 2, activeListId: state.activeListId, lists: state.lists, history: state.history, aislePrefs: state.aislePrefs });
+  }
+
+  // 저장된 글 → { state, error?, migrated? }. v1(예전 목록 하나) 형식이면 목록 하나짜리 v2로 옮긴다(migrated: true).
+  function parseState(text, options) {
+    options = options || {};
+    if (text == null || text === '') return { state: emptyState(options) };
+    var data;
+    try { data = JSON.parse(text); } catch (e) { return { state: emptyState(options), error: 'corrupt' }; }
+    if (data && typeof data === 'object' && !Array.isArray(data) && Array.isArray(data.lists)) {
+      return { state: normalizeState(data, options) };
+    }
+    var old = parse(text, options);
+    if (old.error) return { state: emptyState(options), error: old.error };
+    var fresh = emptyState(options);
+    return { state: setListItems(fresh, fresh.activeListId, old.items), migrated: true };
   }
 
   return {
-    NAME_MAX: NAME_MAX, MEMO_MAX: MEMO_MAX, QTY_MIN: QTY_MIN, QTY_MAX: QTY_MAX,
-    cleanText: cleanText, nameKey: nameKey, parseQty: parseQty, validateInput: validateInput,
+    NAME_MAX: NAME_MAX, MEMO_MAX: MEMO_MAX, QTY_MIN: QTY_MIN, QTY_MAX: QTY_MAX, PRICE_MAX: PRICE_MAX,
+    BUDGET_MAX: BUDGET_MAX, LIST_NAME_MAX: LIST_NAME_MAX, LISTS_MAX: LISTS_MAX, HISTORY_MAX: HISTORY_MAX,
+    DEFAULT_LIST_NAME: DEFAULT_LIST_NAME, AISLES: AISLES, KEYWORDS: KEYWORDS,
+    cleanText: cleanText, nameKey: nameKey, parseQty: parseQty, parsePrice: parsePrice, parseBudget: parseBudget,
+    formatNumber: formatNumber, formatWon: formatWon, validateInput: validateInput,
     hasFinalConsonant: hasFinalConsonant, quoted: quoted,
+    isAisle: isAisle, aisleName: aisleName, classifyAisle: classifyAisle, rememberAisle: rememberAisle,
     addItem: addItem, toggleItem: toggleItem, updateItem: updateItem,
-    removeItem: removeItem, clearDone: clearDone, restore: restore,
-    counts: counts, serialize: serialize, parse: parse
+    removeItem: removeItem, clearDone: clearDone, restore: restore, counts: counts,
+    itemTotal: itemTotal, summarize: summarize, groupByAisle: groupByAisle, routeSegments: routeSegments,
+    recordPurchases: recordPurchases, quickPicks: quickPicks,
+    parseLine: parseLine, parseBulk: parseBulk, addMany: addMany, revertChanges: revertChanges, formatListText: formatListText,
+    emptyState: emptyState, getList: getList, activeList: activeList, patchState: patchState, setActiveList: setActiveList,
+    setListItems: setListItems, createList: createList, renameList: renameList, removeList: removeList,
+    restoreList: restoreList, setBudget: setBudget,
+    parse: parse, parseState: parseState, serializeState: serializeState
   };
 })();
 // ==== core:end ====
@@ -546,30 +1521,67 @@ var ShoppingCore = (function () {
 (function () {
   'use strict';
   var C = ShoppingCore;
-  var STORAGE_KEY = 'study06.shoppingList.v1';
+  var STORAGE_KEY = 'study06.shoppingList.v2';
+  var LEGACY_KEY = 'study06.shoppingList.v1'; // 예전 형식. 읽어서 옮기기만 하고 지우지 않는다
+  var MODE_KEY = 'study06.shoppingMode';      // 장보기 모드: 탭마다(sessionStorage)
   var TOAST_MS = 8000;
   var UNDO_MAX = 30;
+  var BUDGET_HINT = '예상 금액이 예산을 넘으면 빨간색으로 알려 줘요.';
   var SVG_NS = 'http://www.w3.org/2000/svg';
   var ICONS = {
+    basket: ['M3 10h18', 'M5.5 10l1.5 9.2a1 1 0 0 0 1 .8h8a1 1 0 0 0 1-.8l1.5-9.2', 'M8.5 10l3-6', 'M15.5 10l-3-6', 'M10 14v3', 'M14 14v3'],
+    cart: ['M3 4h2.3l2.2 10.5h10.3l2-7.5H6.4', 'M10 19.5a1.3 1.3 0 1 1-2.6 0 1.3 1.3 0 0 1 2.6 0z', 'M18.6 19.5a1.3 1.3 0 1 1-2.6 0 1.3 1.3 0 0 1 2.6 0z'],
+    plus: ['M12 5v14', 'M5 12h14'],
     edit: ['M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z', 'M13.5 6.5l4 4'],
-    trash: ['M4 7h16', 'M10 11v6', 'M14 11v6', 'M6 7l1 13h10l1-13', 'M9 7V4h6v3']
+    trash: ['M4 7h16', 'M10 11v6', 'M14 11v6', 'M6 7l1 13h10l1-13', 'M9 7V4h6v3'],
+    sliders: ['M4 7h9', 'M17 7h3', 'M15 5v4', 'M4 17h3', 'M11 17h9', 'M9 15v4'],
+    chevron: ['M6 9l6 6 6-6'],
+    copy: ['M9 9h11v11H9z', 'M5 15H4V4h11v1'],
+    share: ['M12 15V3', 'M7.5 7.5L12 3l4.5 4.5', 'M5 12v8h14v-8'],
+    warn: ['M12 9v4', 'M12 17h.01', 'M10.3 4.3L2.7 18a2 2 0 0 0 1.7 3h15.2a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0z'],
+    close: ['M6 6l12 12', 'M18 6L6 18']
   };
 
   function byId(id) { return document.getElementById(id); }
   var el = {
-    form: byId('add-form'), name: byId('item-name'), qty: byId('item-qty'), memo: byId('item-memo'),
-    msg: byId('form-msg'), list: byId('items'), empty: byId('empty'), summary: byId('summary'),
-    count: byId('count'), progress: byId('progress'), bar: byId('progress-bar'), clear: byId('clear-done'),
+    form: byId('add-form'), name: byId('item-name'), qty: byId('item-qty'), price: byId('item-price'),
+    memo: byId('item-memo'), aisle: byId('item-aisle'), detailsToggle: byId('details-toggle'),
+    msg: byId('form-msg'), today: byId('today'),
+    tabRow: byId('tab-row'), newList: byId('new-list-btn'), listForm: byId('list-form'),
+    listFormLabel: byId('list-form-label'), listInput: byId('list-name-input'), listOk: byId('list-form-ok'),
+    listCancel: byId('list-form-cancel'), listError: byId('list-form-error'),
+    sheet: byId('sheet'), banner: byId('storage-banner'), listTitle: byId('list-title'),
+    renameList: byId('rename-list-btn'), deleteList: byId('delete-list-btn'), modeBtn: byId('mode-btn'),
+    heroNums: byId('hero-nums'), leftN: byId('left-n'), leftUnit: byId('left-unit'), heroEst: byId('hero-est'), estN: byId('est-n'),
+    route: byId('route'), stats: byId('hero-stats'), groups: byId('groups'),
+    doneGroup: byId('done-group'), doneToggle: byId('done-toggle'), doneCount: byId('done-count'),
+    doneTotal: byId('done-total'), clear: byId('clear-done'), clearNote: byId('clear-note'),
+    doneItems: byId('done-items'), empty: byId('empty'), tools: byId('tools'),
+    picksFrequent: byId('picks-frequent'), picksFrequentWrap: byId('picks-frequent-wrap'),
+    picksRecent: byId('picks-recent'), picksRecentWrap: byId('picks-recent-wrap'), picksEmpty: byId('picks-empty'),
+    budgetForm: byId('budget-form'), budget: byId('budget-input'), budgetMsg: byId('budget-msg'),
+    bulkForm: byId('bulk-form'), bulk: byId('bulk-input'), copy: byId('copy-btn'), share: byId('share-btn'),
+    shopBar: byId('shop-bar'), wake: byId('wake-status'), exitMode: byId('exit-mode-btn'),
     toast: byId('toast'), toastMsg: byId('toast-msg'), toastUndo: byId('toast-undo'), toastClose: byId('toast-close'),
-    banner: byId('storage-banner'), today: byId('today'), announcer: byId('announcer')
+    announcer: byId('announcer')
   };
 
-  var items = [];
+  var state = C.emptyState();
   var editingId = null;
   var externalPending = false;
   var undoStack = [];
   var toastTimer = 0;
   var msgTimer = 0;
+  var doneOpen = false;
+  var shopping = false;
+  var detailsOpen = false;
+  var listFormMode = null;   // 'new' | 'rename'
+  var wakeLock = null;
+  var wakeWanted = false;
+  var barH = -1;
+  var segNodes = {};
+
+  function current() { return C.activeList(state); }
 
   // ---------- 저장 ----------
   function setBanner(text) {
@@ -577,26 +1589,38 @@ var ShoppingCore = (function () {
     el.banner.hidden = !text;
   }
 
-  function load() {
+  function load(keepActive) {
     var raw = null;
+    var fromLegacy = false;
     try {
       raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw == null) {
+        raw = window.localStorage.getItem(LEGACY_KEY);
+        fromLegacy = raw != null;
+      }
     } catch (e) {
       setBanner('이 브라우저에서는 저장소를 쓸 수 없어, 창을 닫으면 목록이 사라집니다.');
-      items = [];
+      state = C.emptyState();
       return;
     }
-    var parsed = C.parse(raw);
-    if (parsed.error) {
-      try { window.localStorage.setItem(STORAGE_KEY + '.broken', raw); } catch (e) { /* 무시 */ }
+    var r = C.parseState(raw);
+    if (r.error) {
+      try { window.localStorage.setItem((fromLegacy ? LEGACY_KEY : STORAGE_KEY) + '.broken', raw); } catch (e) { /* 무시 */ }
       showToast('저장된 목록을 읽지 못해 새로 시작해요. 이전 내용은 따로 보관했어요.', false);
     }
-    items = parsed.items;
+    var before = state.activeListId;
+    state = r.state;
+    if (keepActive) state = C.setActiveList(state, before);
+    if (fromLegacy && !r.error) {
+      save();
+      var n = current().items.length;
+      if (n) showToast('예전에 적은 목록 ' + n + '개를 새 형식으로 옮겼어요.', false);
+    }
   }
 
   function save() {
     try {
-      window.localStorage.setItem(STORAGE_KEY, C.serialize(items));
+      window.localStorage.setItem(STORAGE_KEY, C.serializeState(state));
       if (!el.banner.hidden) setBanner('');
       return true;
     } catch (e) {
@@ -606,12 +1630,12 @@ var ShoppingCore = (function () {
   }
 
   function commit(next, focus) {
-    items = next;
+    state = next;
     save();
     render(focus);
   }
 
-  // ---------- 화면 그리기 ----------
+  // ---------- 화면 조각 ----------
   function h(tag, className, text) {
     var node = document.createElement(tag);
     if (className) node.className = className;
@@ -637,20 +1661,38 @@ var ShoppingCore = (function () {
     return svg;
   }
 
-  function iconButton(iconName, text, label, action) {
+  function iconButton(iconName, label, action) {
     var b = h('button', 'icon-btn');
     b.type = 'button';
     b.dataset.action = action;
     b.setAttribute('aria-label', label);
-    b.title = text;
+    b.title = label;
     b.appendChild(icon(iconName));
-    b.appendChild(h('span', 'icon-text', text));
     return b;
+  }
+
+  function isVisible(node) {
+    return !!(node && (node.offsetWidth || node.offsetHeight || node.getClientRects().length));
+  }
+
+  function firstVisible(nodes) {
+    for (var i = 0; i < nodes.length; i++) if (isVisible(nodes[i])) return nodes[i];
+    return null;
+  }
+
+  function aisleOptions(select, value) {
+    C.AISLES.forEach(function (a) {
+      var o = h('option', null, a.name);
+      o.value = a.id;
+      if (a.id === value) o.selected = true;
+      select.appendChild(o);
+    });
   }
 
   function itemRow(item) {
     var li = h('li', 'item' + (item.done ? ' done' : ''));
     li.dataset.id = item.id;
+    li.dataset.aisle = item.aisle;
 
     var check = h('input', 'check');
     check.type = 'checkbox';
@@ -670,6 +1712,14 @@ var ShoppingCore = (function () {
       described.push(qty.id);
       line.appendChild(qty);
     }
+    var total = C.itemTotal(item);
+    if (total != null) {
+      var price = h('span', 'item-price', C.formatWon(total));
+      price.id = 'price-' + item.id;
+      if (item.qty !== 1) price.title = '개당 ' + C.formatWon(item.price);
+      described.push(price.id);
+      line.appendChild(price);
+    }
     body.appendChild(line);
     if (item.memo) {
       var memo = h('p', 'item-memo', item.memo);
@@ -680,8 +1730,8 @@ var ShoppingCore = (function () {
     if (described.length) check.setAttribute('aria-describedby', described.join(' '));
 
     var actions = h('div', 'item-actions');
-    actions.appendChild(iconButton('edit', '수정', item.name + ' 수정', 'edit'));
-    var del = iconButton('trash', '삭제', item.name + ' 삭제', 'delete');
+    actions.appendChild(iconButton('edit', item.name + ' 수정', 'edit'));
+    var del = iconButton('trash', item.name + ' 삭제', 'delete');
     del.classList.add('danger');
     actions.appendChild(del);
 
@@ -691,18 +1741,19 @@ var ShoppingCore = (function () {
     return li;
   }
 
-  function editField(className, labelText, input) {
-    var wrap = h('div', 'field ' + className);
+  function editField(className, labelText, input, wrap) {
+    var box = h('div', 'field ' + className);
     var label = h('label', null, labelText);
     label.htmlFor = input.id;
-    wrap.appendChild(label);
-    wrap.appendChild(input);
-    return wrap;
+    box.appendChild(label);
+    box.appendChild(wrap || input);
+    return box;
   }
 
   function editRow(item) {
     var li = h('li', 'item editing');
     li.dataset.id = item.id;
+    li.dataset.aisle = item.aisle;
     var form = h('form', 'edit-form');
     form.noValidate = true;
     form.dataset.id = item.id;
@@ -715,6 +1766,18 @@ var ShoppingCore = (function () {
     qty.type = 'number'; qty.id = 'edit-qty-' + item.id; qty.name = 'qty';
     qty.min = String(C.QTY_MIN); qty.max = String(C.QTY_MAX); qty.step = '1';
     qty.inputMode = 'numeric'; qty.value = String(item.qty);
+    var price = h('input', 'text-input');
+    price.type = 'text'; price.id = 'edit-price-' + item.id; price.name = 'price';
+    price.inputMode = 'numeric'; price.maxLength = 13; price.autocomplete = 'off';
+    price.value = item.price != null ? C.formatNumber(item.price) : '';
+    var priceWrap = h('div', 'won');
+    priceWrap.appendChild(price);
+    var unit = h('span', 'won-unit', '원');
+    unit.setAttribute('aria-hidden', 'true');
+    priceWrap.appendChild(unit);
+    var aisle = h('select', 'select');
+    aisle.id = 'edit-aisle-' + item.id; aisle.name = 'aisle';
+    aisleOptions(aisle, item.aisle);
     var memo = h('input', 'text-input');
     memo.type = 'text'; memo.id = 'edit-memo-' + item.id; memo.name = 'memo';
     memo.maxLength = C.MEMO_MAX; memo.value = item.memo; memo.autocomplete = 'off';
@@ -734,53 +1797,237 @@ var ShoppingCore = (function () {
     buttons.appendChild(cancel);
     buttons.appendChild(ok);
 
-    form.appendChild(editField('field-name', '이름', name));
-    form.appendChild(editField('field-qty', '수량', qty));
-    form.appendChild(editField('field-memo', '메모', memo));
+    form.appendChild(editField('f-name', '이름', name));
+    form.appendChild(editField('f-qty', '수량', qty));
+    form.appendChild(editField('f-price', '개당 가격', price, priceWrap));
+    form.appendChild(editField('f-aisle', '구역', aisle));
+    form.appendChild(editField('f-memo', '메모', memo));
     form.appendChild(error);
     form.appendChild(buttons);
     li.appendChild(form);
     return li;
   }
 
-  function render(focus) {
-    var c = C.counts(items);
-    el.summary.textContent = '';
-    if (c.total === 0) {
-      el.summary.textContent = '목록이 비어 있어요';
-    } else if (c.left === 0) {
-      el.summary.appendChild(h('strong', null, '모두 샀어요!'));
-      el.summary.appendChild(document.createTextNode(' 전체 ' + c.total + '개'));
-    } else {
-      el.summary.appendChild(document.createTextNode('살 것 '));
-      el.summary.appendChild(h('strong', null, c.left + '개'));
-      el.summary.appendChild(document.createTextNode(' 남음 · 전체 ' + c.total + '개'));
-    }
-    el.count.textContent = c.total ? '(' + c.total + ')' : '';
-
-    var percent = c.total ? Math.round((c.done / c.total) * 100) : 0;
-    el.progress.hidden = c.total === 0;
-    el.progress.setAttribute('aria-valuenow', String(percent));
-    el.progress.setAttribute('aria-valuetext', c.total + '개 중 ' + c.done + '개 구매');
-    el.bar.style.width = percent + '%';
-
-    el.clear.textContent = c.done ? '구매 완료 정리 (' + c.done + ')' : '구매 완료 정리';
-    el.clear.disabled = c.done === 0;
-
-    var frag = document.createDocumentFragment();
-    items.forEach(function (item) {
-      frag.appendChild(item.id === editingId ? editRow(item) : itemRow(item));
+  // ---------- 그리기 ----------
+  function renderTabs() {
+    var focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.list : null;
+    var old = el.tabRow.querySelectorAll('.tab[data-list]');
+    for (var i = 0; i < old.length; i++) el.tabRow.removeChild(old[i]);
+    state.lists.forEach(function (l) {
+      var c = C.counts(l.items);
+      var b = h('button', 'tab');
+      b.type = 'button';
+      b.dataset.list = l.id;
+      b.appendChild(h('span', 'tab-name', l.name));
+      if (c.left) b.appendChild(h('span', 'tab-n', String(c.left)));
+      b.setAttribute('aria-label', l.name + ' 목록, ' + (c.left ? c.left + '개 남음' : '남은 것 없음'));
+      if (l.id === state.activeListId) b.setAttribute('aria-current', 'true');
+      el.tabRow.insertBefore(b, el.newList);
     });
-    while (el.list.firstChild) el.list.removeChild(el.list.firstChild);
-    el.list.appendChild(frag);
-    el.empty.hidden = items.length > 0;
+    if (focused) {
+      var again = tabButton(focused);
+      if (again) again.focus();
+    }
+  }
 
+  function tabButton(id) {
+    var tabs = el.tabRow.querySelectorAll('.tab[data-list]');
+    for (var i = 0; i < tabs.length; i++) if (tabs[i].dataset.list === id) return tabs[i];
+    return null;
+  }
+
+  function stat(parent, before, value, after, cls) {
+    var s = h('span', cls || 'stat');
+    if (cls === 'stat-over') s.appendChild(icon('warn'));
+    if (before) s.appendChild(document.createTextNode(before));
+    if (value) s.appendChild(h('b', null, value));
+    if (after) s.appendChild(document.createTextNode(after));
+    parent.appendChild(s);
+  }
+
+  function renderHero(list, s) {
+    el.listTitle.textContent = list.name;
+    var only = state.lists.length <= 1;
+    el.deleteList.disabled = only;
+    el.deleteList.title = only ? '목록이 하나뿐이라 지울 수 없어요' : '목록 삭제';
+
+    el.heroNums.hidden = s.total === 0;
+    el.modeBtn.hidden = s.total === 0;
+    if (s.total === 0) {
+      el.leftN.hidden = true;
+      el.leftUnit.textContent = '비어 있어요';
+    } else if (s.left === 0) {
+      el.leftN.hidden = true;
+      el.leftUnit.textContent = '다 담았어요';
+    } else {
+      el.leftN.hidden = false;
+      el.leftN.textContent = String(s.left);
+      el.leftUnit.textContent = '개 남음';
+    }
+    el.heroEst.hidden = s.estimate === 0;
+    el.estN.textContent = C.formatNumber(s.estimate);
+    el.sheet.classList.toggle('over', s.over > 0);
+
+    // 동선 막대: 구역 칸을 다시 만들지 않고 고쳐서 채워지는 움직임이 보이게 한다
+    var segs = C.routeSegments(list.items);
+    var byAisle = {};
+    segs.forEach(function (seg) { byAisle[seg.id] = seg; });
+    C.AISLES.forEach(function (a) {
+      var seg = byAisle[a.id];
+      var node = segNodes[a.id];
+      if (!node) {
+        node = h('span', 'seg');
+        node.dataset.aisle = a.id;
+        node.appendChild(h('span', 'seg-fill'));
+        el.route.appendChild(node);
+        segNodes[a.id] = node;
+      }
+      node.hidden = !seg;
+      if (seg) {
+        node.style.flexGrow = String(seg.total);
+        node.title = a.name + ' ' + seg.done + '/' + seg.total;
+        node.firstChild.style.width = Math.round((seg.done / seg.total) * 100) + '%';
+      }
+    });
+    var percent = s.total ? Math.round((s.done / s.total) * 100) : 0;
+    el.route.hidden = s.total === 0;
+    el.route.setAttribute('aria-valuenow', String(percent));
+    el.route.setAttribute('aria-valuetext', s.total + '개 중 ' + s.done + '개 담음');
+
+    el.stats.textContent = '';
+    if (s.cart > 0) stat(el.stats, '카트에 담은 것 ', C.formatWon(s.cart));
+    if (s.budget) {
+      if (s.over > 0) stat(el.stats, '예산보다 ', C.formatWon(s.over), ' 많아요', 'stat-over');
+      else stat(el.stats, '예산 ' + C.formatWon(s.budget) + '에서 ', C.formatWon(s.budgetLeft), ' 남아요');
+    }
+    if (s.estimate > 0 && s.unpriced > 0) stat(el.stats, '가격 없는 ', s.unpriced + '개', '는 빼고 계산했어요', 'stat stat-note');
+  }
+
+  function renderGroups(items) {
+    var g = C.groupByAisle(items);
+    var frag = document.createDocumentFragment();
+    g.groups.forEach(function (grp, i) {
+      var sec = h('section', 'aisle');
+      sec.dataset.aisle = grp.id;
+      var head = h('h3', 'aisle-head');
+      head.id = 'aisle-' + grp.id;
+      head.appendChild(h('span', 'aisle-step', String(i + 1)));
+      head.appendChild(h('span', 'aisle-name', grp.name));
+      head.appendChild(h('span', 'aisle-count', grp.items.length + '개'));
+      if (grp.sum > 0) head.appendChild(h('span', 'aisle-sum', C.formatWon(grp.sum)));
+      sec.setAttribute('aria-labelledby', head.id);
+      var ul = h('ul', 'items');
+      grp.items.forEach(function (item) { ul.appendChild(item.id === editingId ? editRow(item) : itemRow(item)); });
+      sec.appendChild(head);
+      sec.appendChild(ul);
+      frag.appendChild(sec);
+    });
+    while (el.groups.firstChild) el.groups.removeChild(el.groups.firstChild);
+    el.groups.appendChild(frag);
+    return g;
+  }
+
+  function renderDone(done, s) {
+    el.doneGroup.hidden = done.length === 0;
+    el.doneCount.textContent = String(done.length);
+    el.doneTotal.textContent = s.cart > 0 ? C.formatWon(s.cart) : '';
+    el.doneToggle.setAttribute('aria-expanded', String(doneOpen));
+    el.doneItems.hidden = !doneOpen;
+    el.clearNote.hidden = !doneOpen;
+    while (el.doneItems.firstChild) el.doneItems.removeChild(el.doneItems.firstChild);
+    done.forEach(function (item) { el.doneItems.appendChild(item.id === editingId ? editRow(item) : itemRow(item)); });
+  }
+
+  function chip(entry, frequent) {
+    var li = h('li');
+    var b = h('button', 'chip');
+    b.type = 'button';
+    b.dataset.key = entry.key;
+    b.dataset.aisle = entry.aisle;
+    b.appendChild(h('span', 'chip-name', entry.name));
+    var label = entry.name + ' 다시 담기';
+    if (frequent) {
+      b.appendChild(h('span', 'chip-n', entry.count + '번'));
+      label += ', ' + entry.count + '번 샀어요';
+    }
+    b.setAttribute('aria-label', label);
+    b.title = C.aisleName(entry.aisle) + (entry.price != null ? ', 지난번 개당 ' + C.formatWon(entry.price) : '');
+    li.appendChild(b);
+    return li;
+  }
+
+  function renderPicks(items) {
+    var p = C.quickPicks(state.history, items, 8);
+    [[el.picksFrequent, el.picksFrequentWrap, p.frequent, true], [el.picksRecent, el.picksRecentWrap, p.recent, false]].forEach(function (x) {
+      while (x[0].firstChild) x[0].removeChild(x[0].firstChild);
+      x[2].forEach(function (entry) { x[0].appendChild(chip(entry, x[3])); });
+      x[1].hidden = x[2].length === 0;
+    });
+    var any = p.frequent.length + p.recent.length > 0;
+    el.picksEmpty.hidden = any;
+    el.picksEmpty.textContent = state.history.length
+      ? '전에 산 것이 모두 지금 목록에 있어요.'
+      : '장을 보고 ‘구매 완료 정리’를 누르면 산 것이 여기 모여요. 한 번 누르면 다시 담겨요.';
+  }
+
+  function renderBudget(list) {
+    if (document.activeElement !== el.budget) {
+      el.budget.value = list.budget ? C.formatNumber(list.budget) : '';
+      el.budget.removeAttribute('aria-invalid');
+    }
+    if (!el.budgetMsg.textContent) setBudgetMsg(BUDGET_HINT, '');
+  }
+
+  function setBudgetMsg(text, kind) {
+    el.budgetMsg.textContent = text;
+    el.budgetMsg.className = 'tool-note' + (kind ? ' ' + kind : '');
+  }
+
+  function updateAutoAisle() {
+    var entries = C.parseBulk(el.name.value);
+    var text = '자동';
+    if (entries.length === 1) text = '자동 (' + C.aisleName(C.classifyAisle(entries[0].name, state.aislePrefs)) + ')';
+    else if (entries.length > 1) text = '자동 (항목마다 따로)';
+    el.aisle.options[0].textContent = text;
+  }
+
+  function render(focus) {
+    var list = current();
+    var s = C.summarize(list.items, list.budget);
+    renderTabs();
+    renderHero(list, s);
+    var g = renderGroups(list.items);
+    renderDone(g.done, s);
+    el.empty.hidden = list.items.length > 0;
+    renderPicks(list.items);
+    renderBudget(list);
+    updateAutoAisle();
     if (focus) applyFocus(focus);
+    updateBars();
   }
 
   function rowOf(id) {
-    var rows = el.list.children;
+    var rows = el.sheet.querySelectorAll('li[data-id]');
     for (var i = 0; i < rows.length; i++) if (rows[i].dataset.id === id) return rows[i];
+    return null;
+  }
+
+  function visibleRows() {
+    var rows = el.sheet.querySelectorAll('li[data-id]');
+    var out = [];
+    for (var i = 0; i < rows.length; i++) if (isVisible(rows[i])) out.push(rows[i]);
+    return out;
+  }
+
+  // 지우거나 체크해서 줄이 사라질 때, 포커스를 옮길 이웃 줄
+  function neighborId(id) {
+    var rows = visibleRows();
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].dataset.id === id) {
+        var n = rows[i + 1] || rows[i - 1];
+        return n ? n.dataset.id : null;
+      }
+    }
     return null;
   }
 
@@ -796,16 +2043,23 @@ var ShoppingCore = (function () {
     var target = null;
     if (focus.id) {
       var row = rowOf(focus.id);
-      if (row) {
-        if (focus.part === 'edit-field') target = row.querySelector('#edit-' + (focus.field || 'name') + '-' + focus.id);
+      if (row && isVisible(row)) {
+        if (focus.part === 'edit-field') target = row.querySelector('[name="' + (focus.field || 'name') + '"]');
         else if (focus.part) target = row.querySelector('[data-action="' + focus.part + '"]');
       }
     }
-    if (!target && focus.fallback) target = focus.fallback;
+    if (target && !isVisible(target)) target = null;
+    if (!target && focus.tab) target = tabButton(focus.tab);
+    if (!target && focus.el && isVisible(focus.el)) target = focus.el;
+    if (!target && focus.fallback) target = firstVisible([].concat(focus.fallback));
     if (target) {
       target.focus();
       if (focus.select && target.select) target.select();
     }
+  }
+
+  function fallbackFocus() {
+    return [el.doneToggle, el.name, el.exitMode, el.modeBtn];
   }
 
   // ---------- 알림 ----------
@@ -814,11 +2068,13 @@ var ShoppingCore = (function () {
     el.msg.textContent = text;
     el.msg.className = 'form-msg' + (kind ? ' ' + kind : '');
     if (kind === 'ok') msgTimer = setTimeout(function () { showMsg('', ''); }, 4000);
+    updateBars();
   }
 
   function setInvalid(field) {
     el.name.setAttribute('aria-invalid', field === 'name' ? 'true' : 'false');
     el.qty.setAttribute('aria-invalid', field === 'qty' ? 'true' : 'false');
+    el.price.setAttribute('aria-invalid', field === 'price' ? 'true' : 'false');
   }
 
   function announce(text) {
@@ -843,10 +2099,14 @@ var ShoppingCore = (function () {
     clearTimeout(toastTimer);
     var hadFocus = el.toast.contains(document.activeElement);
     el.toast.classList.remove('show');
-    if (hadFocus) el.name.focus();
+    if (hadFocus) {
+      var t = firstVisible([el.name, el.exitMode, el.modeBtn]);
+      if (t) t.focus();
+    }
   }
 
-  // ---------- 동작 ----------
+  // ---------- 되돌리기 ----------
+  // entry: { label, listId, apply(state) → state, flash, openDone }
   function pushUndo(entry) {
     undoStack.push(entry);
     if (undoStack.length > UNDO_MAX) undoStack.shift();
@@ -858,59 +2118,174 @@ var ShoppingCore = (function () {
       showToast('되돌릴 작업이 없어요.', false);
       return;
     }
-    var ids = entry.removed.map(function (r) { return r.item.id; });
-    commit(C.restore(items, entry.removed), { id: ids[0], part: 'toggle', flash: ids, fallback: el.name });
-    showToast(entry.undoLabel, false);
+    var next = entry.apply(state);
+    if (entry.listId) next = C.setActiveList(next, entry.listId);
+    editingId = null;
+    if (entry.openDone) doneOpen = true;
+    var first = entry.flash && entry.flash[0];
+    commit(next, { id: first, part: 'toggle', flash: entry.flash || [], tab: entry.tab, fallback: [el.name, el.modeBtn] });
+    showToast(entry.label, false);
   }
 
-  function indexOfId(id) {
-    for (var i = 0; i < items.length; i++) if (items[i].id === id) return i;
-    return -1;
+  function withItems(listId, fn) {
+    return function (s) {
+      var l = C.getList(s, listId);
+      return l ? C.setListItems(s, listId, fn(l.items)) : s;
+    };
+  }
+
+  // ---------- 동작: 아이템 ----------
+  function resetForm() {
+    el.name.value = '';
+    el.memo.value = '';
+    el.price.value = '';
+    el.qty.value = '1';
+    el.aisle.value = '';
+    updateAutoAisle();
+  }
+
+  function fieldFor(name) {
+    return name === 'qty' ? el.qty : name === 'price' ? el.price : el.name;
   }
 
   function addFromForm() {
-    var r = C.addItem(items, { name: el.name.value, qty: el.qty.value, memo: el.memo.value });
+    var raw = el.name.value;
+    var entries = C.parseBulk(raw);
+    if (entries.length > 1) {
+      if (addEntries(entries)) { resetForm(); el.name.focus(); }
+      return;
+    }
+    var input = { name: raw, qty: el.qty.value, price: el.price.value, memo: el.memo.value, aisle: el.aisle.value };
+    // '사과 3개'처럼 이름 칸에 수량·가격을 같이 적으면 나눠서 쓴다(칸에 따로 적은 값이 우선)
+    var e = entries[0];
+    if (e) {
+      input.name = e.name;
+      var qtyRaw = String(el.qty.value).trim();
+      if (qtyRaw === '' || qtyRaw === '1') input.qty = e.qty;
+      if (!String(el.price.value).trim() && e.price != null) input.price = e.price;
+      input.memo = [e.memo, cleanMemo(el.memo.value)].filter(Boolean).join(' ');
+    }
+    var list = current();
+    var r = C.addItem(list.items, input, { prefs: state.aislePrefs });
     if (!r.ok) {
       setInvalid(r.field);
       showMsg(r.error, 'error');
-      (r.field === 'qty' ? el.qty : el.name).focus();
+      if (r.field !== 'name') setDetails(true);
+      fieldFor(r.field).focus();
       return;
     }
     setInvalid('');
-    commit(r.items, { flash: [r.item.id] });
+    var next = C.setListItems(state, list.id, r.items);
+    if (el.aisle.value) next = C.patchState(next, { aislePrefs: C.rememberAisle(next.aislePrefs, r.item.name, el.aisle.value) });
+    commit(next, { flash: [r.item.id] });
     if (r.kind === 'merged') {
       showMsg(C.quoted(r.item.name, '이/가') + ' 이미 있어서 수량을 ' + r.item.qty + '개로 늘렸어요.', 'ok');
     } else if (r.kind === 'reactivated') {
       showMsg(C.quoted(r.item.name, '을/를') + ' 다시 살 것으로 옮겼어요.', 'ok');
     } else {
-      showMsg(C.quoted(r.item.name, '을/를') + ' 추가했어요.', 'ok');
+      showMsg(C.quoted(r.item.name, '을/를') + ' ' + C.aisleName(r.item.aisle) + '에 넣었어요.', 'ok');
     }
-    el.name.value = '';
-    el.memo.value = '';
-    el.qty.value = '1';
+    resetForm();
     el.name.focus();
   }
 
+  function cleanMemo(v) { return C.cleanText(v, C.MEMO_MAX); }
+
+  function addEntries(entries) {
+    var list = current();
+    var r = C.addMany(list.items, entries, { prefs: state.aislePrefs });
+    if (!r.total) {
+      showMsg('추가할 것을 찾지 못했어요. 예: 우유 2, 계란, 사과 3개', 'error');
+      return false;
+    }
+    var ids = r.changes.map(function (c) { return c.id; });
+    pushUndo({
+      label: '방금 추가한 ' + r.total + '개를 뺐어요.',
+      listId: list.id,
+      apply: withItems(list.id, function (items) { return C.revertChanges(items, r.changes); })
+    });
+    commit(C.setListItems(state, list.id, r.items), { flash: ids });
+    showToast(r.total + '개를 한 번에 추가했어요' + (r.merged ? ' (' + r.merged + '개는 수량만 늘림)' : '') + '.', true);
+    return true;
+  }
+
   function removeById(id) {
-    var idx = indexOfId(id);
-    var r = C.removeItem(items, id);
+    var list = current();
+    var r = C.removeItem(list.items, id);
     if (!r) return;
     var name = r.removed[0].item.name;
-    pushUndo({ removed: r.removed, undoLabel: C.quoted(name, '을/를') + ' 되살렸어요.' });
-    var next = r.items[idx] || r.items[idx - 1];
+    var nextId = neighborId(id);
+    pushUndo({
+      label: C.quoted(name, '을/를') + ' 되살렸어요.',
+      listId: list.id,
+      flash: [id],
+      apply: withItems(list.id, function (items) { return C.restore(items, r.removed); })
+    });
     if (editingId === id) editingId = null;
-    commit(r.items, { id: next && next.id, part: 'delete', fallback: el.name });
+    commit(C.setListItems(state, list.id, r.items), { id: nextId, part: 'delete', fallback: fallbackFocus() });
     showToast(C.quoted(name, '을/를') + ' 지웠어요.', true);
   }
 
+  function toggleById(id, checked) {
+    var list = current();
+    var item = null;
+    list.items.forEach(function (i) { if (i.id === id) item = i; });
+    if (!item) return;
+    var nextId = neighborId(id);
+    var nextItems = C.toggleItem(list.items, id, checked);
+    commit(C.setListItems(state, list.id, nextItems), { id: nextId, part: 'toggle', flash: checked ? [] : [id], fallback: fallbackFocus() });
+    if (checked) {
+      el.doneCount.classList.remove('bump');
+      void el.doneCount.offsetWidth;
+      el.doneCount.classList.add('bump');
+    }
+    var left = C.counts(nextItems).left;
+    announce(C.quoted(item.name, '을/를') + (checked ? ' 담았어요.' : ' 다시 살 것으로 옮겼어요.') + ' ' + left + '개 남았어요.');
+  }
+
   function clearDoneItems() {
-    var r = C.clearDone(items);
+    var list = current();
+    var r = C.clearDone(list.items);
     if (!r.removed.length) return;
     var n = r.removed.length;
-    pushUndo({ removed: r.removed, undoLabel: '정리한 ' + n + '개를 되살렸어요.' });
-    if (editingId && indexOfId(editingId) !== -1 && items[indexOfId(editingId)].done) editingId = null;
-    commit(r.items, { id: r.items.length ? r.items[0].id : null, part: 'toggle', fallback: el.name });
-    showToast('구매 완료 ' + n + '개를 정리했어요.', true);
+    var historyBefore = state.history;
+    var bought = r.removed.map(function (x) { return x.item; });
+    var next = C.setListItems(state, list.id, r.items);
+    next = C.patchState(next, { history: C.recordPurchases(next.history, bought, Date.now()) });
+    pushUndo({
+      label: '정리한 ' + n + '개를 되살렸어요.',
+      listId: list.id,
+      openDone: true,
+      apply: function (s) {
+        var back = withItems(list.id, function (items) { return C.restore(items, r.removed); })(s);
+        return C.patchState(back, { history: historyBefore });
+      }
+    });
+    if (editingId && bought.some(function (b) { return b.id === editingId; })) editingId = null;
+    commit(next, { fallback: [el.name, el.modeBtn] });
+    showToast('구매 완료 ' + n + '개를 정리했어요. ‘다시 담기’에 남겨 두었어요.', true);
+  }
+
+  function quickAdd(key, button) {
+    var entry = null;
+    state.history.forEach(function (e) { if (e.key === key) entry = e; });
+    if (!entry) return;
+    var list = current();
+    var r = C.addItem(list.items, { name: entry.name, qty: 1, price: entry.price, aisle: entry.aisle }, { prefs: state.aislePrefs });
+    if (!r.ok) return;
+    var li = button.closest('li');
+    var sib = li && (li.nextElementSibling || li.previousElementSibling);
+    var sibKey = sib && sib.firstChild ? sib.firstChild.dataset.key : null;
+    commit(C.setListItems(state, list.id, r.items), { flash: [r.item.id] });
+    var again = sibKey ? el.tools.querySelector('.chip[data-key="' + cssKey(sibKey) + '"]') : null;
+    var target = firstVisible([again, el.picksFrequent.querySelector('.chip'), el.picksRecent.querySelector('.chip'), el.name]);
+    if (target) target.focus();
+    showMsg(C.quoted(entry.name, '을/를') + ' 다시 담았어요.', 'ok');
+    announce(C.quoted(entry.name, '을/를') + ' 다시 담았어요.');
+  }
+
+  function cssKey(key) {
+    return window.CSS && CSS.escape ? CSS.escape(key) : key.replace(/["\\]/g, '\\$&');
   }
 
   function startEdit(id) {
@@ -920,31 +2295,246 @@ var ShoppingCore = (function () {
 
   function finishEdit(id, focusPart) {
     editingId = null;
-    if (externalPending) { externalPending = false; load(); }
-    render({ id: id, part: focusPart || 'edit', fallback: el.name });
+    if (externalPending) { externalPending = false; load(true); }
+    render({ id: id, part: focusPart || 'edit', fallback: fallbackFocus() });
   }
 
   function saveEdit(form) {
     var id = form.dataset.id;
-    if (externalPending) { externalPending = false; load(); }
-    var r = C.updateItem(items, id, {
+    if (externalPending) { externalPending = false; load(true); }
+    var list = current();
+    var aisle = form.elements.aisle;
+    var r = C.updateItem(list.items, id, {
       name: form.elements.name.value,
       qty: form.elements.qty.value,
-      memo: form.elements.memo.value
-    });
+      price: form.elements.price.value,
+      memo: form.elements.memo.value,
+      aisle: aisle.value
+    }, { prefs: state.aislePrefs });
     if (!r.ok) {
       var error = form.querySelector('.edit-error');
       error.textContent = r.error;
-      var bad = form.elements[r.field] || form.elements.name;
-      form.elements.name.setAttribute('aria-invalid', r.field === 'name' ? 'true' : 'false');
-      form.elements.qty.setAttribute('aria-invalid', r.field === 'qty' ? 'true' : 'false');
-      bad.focus();
-      if (indexOfId(id) === -1) { editingId = null; render({ fallback: el.name }); showToast(r.error, false); }
+      ['name', 'qty', 'price'].forEach(function (f) {
+        form.elements[f].setAttribute('aria-invalid', r.field === f ? 'true' : 'false');
+      });
+      (form.elements[r.field] || form.elements.name).focus();
+      if (C.getList(state, list.id) && !rowOf(id)) { editingId = null; render({ fallback: fallbackFocus() }); showToast(r.error, false); }
       return;
     }
+    var before = null;
+    list.items.forEach(function (i) { if (i.id === id) before = i; });
+    var next = C.setListItems(state, list.id, r.items);
+    if (aisle.dataset.touched === '1') next = C.patchState(next, { aislePrefs: C.rememberAisle(next.aislePrefs, r.item.name, r.item.aisle) });
     editingId = null;
-    commit(r.items, { id: id, part: 'edit', flash: [id] });
-    announce(C.quoted(r.item.name, '을/를') + ' 고쳤어요.');
+    commit(next, { id: id, part: 'edit', flash: [id], fallback: fallbackFocus() });
+    var moved = before && before.aisle !== r.item.aisle ? ' ' + C.aisleName(r.item.aisle) + '(으)로 옮겼어요.' : '';
+    announce(C.quoted(r.item.name, '을/를') + ' 고쳤어요.' + moved);
+  }
+
+  // ---------- 동작: 목록 ----------
+  function switchList(id) {
+    if (id === state.activeListId) return;
+    editingId = null;
+    setBudgetMsg('', '');
+    state = C.setActiveList(state, id);
+    save();
+    render({ tab: id });
+    var l = current();
+    var c = C.counts(l.items);
+    announce('‘' + l.name + '’ 목록을 열었어요. ' + (c.left ? c.left + '개 남았어요.' : '남은 것이 없어요.'));
+  }
+
+  function openListForm(mode) {
+    listFormMode = mode;
+    el.listForm.hidden = false;
+    el.listFormLabel.textContent = mode === 'new' ? '새 목록 이름' : '목록 이름 바꾸기';
+    el.listOk.textContent = mode === 'new' ? '만들기' : '저장';
+    el.listInput.value = mode === 'rename' ? current().name : '';
+    el.listInput.placeholder = mode === 'new' ? '예: 다이소' : '';
+    el.listInput.removeAttribute('aria-invalid');
+    el.listError.textContent = '';
+    el.listInput.focus();
+    if (mode === 'rename') el.listInput.select();
+  }
+
+  function closeListForm(focusEl) {
+    var mode = listFormMode;
+    listFormMode = null;
+    el.listForm.hidden = true;
+    var t = focusEl || (mode === 'rename' ? el.renameList : el.newList);
+    if (t) t.focus();
+  }
+
+  function submitListForm() {
+    var r = listFormMode === 'rename'
+      ? C.renameList(state, state.activeListId, el.listInput.value)
+      : C.createList(state, el.listInput.value);
+    if (!r.ok) {
+      el.listError.textContent = r.error;
+      el.listInput.setAttribute('aria-invalid', 'true');
+      el.listInput.focus();
+      return;
+    }
+    var creating = listFormMode !== 'rename';
+    editingId = null;
+    setBudgetMsg('', '');
+    commit(r.state);
+    var name = current().name;
+    if (creating) {
+      closeListForm(firstVisible([el.name, tabButton(state.activeListId)]));
+      showMsg('‘' + name + '’ 목록을 만들었어요. 살 것을 적어 보세요.', 'ok');
+    } else {
+      closeListForm(el.renameList);
+      announce('목록 이름을 ‘' + name + '’(으)로 바꿨어요.');
+    }
+  }
+
+  function deleteList() {
+    var list = current();
+    var r = C.removeList(state, list.id);
+    if (!r.ok) { showToast(r.error, false); return; }
+    pushUndo({
+      label: '‘' + list.name + '’ 목록을 되살렸어요.',
+      listId: list.id,
+      tab: list.id,
+      apply: function (s) { return C.restoreList(s, r.removed); }
+    });
+    editingId = null;
+    setBudgetMsg('', '');
+    commit(r.state, { tab: r.state.activeListId });
+    showToast('‘' + list.name + '’ 목록을 지웠어요.', true);
+  }
+
+  function saveBudget() {
+    var list = current();
+    var r = C.setBudget(state, list.id, el.budget.value);
+    if (!r.ok) {
+      setBudgetMsg(r.error, 'error');
+      el.budget.setAttribute('aria-invalid', 'true');
+      return;
+    }
+    el.budget.removeAttribute('aria-invalid');
+    if (r.budget === list.budget) {
+      if (r.budget) el.budget.value = C.formatNumber(r.budget);
+      return;
+    }
+    commit(r.state);
+    el.budget.value = r.budget ? C.formatNumber(r.budget) : '';
+    setBudgetMsg(r.budget ? '예산을 ' + C.formatWon(r.budget) + '으로 정했어요.' : '예산을 지웠어요.', 'ok');
+  }
+
+  // ---------- 동작: 보내기 ----------
+  function copyText(text) {
+    function fallback() {
+      var active = document.activeElement;
+      var ta = h('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '0';
+      ta.style.left = '0';
+      ta.style.width = '1px';
+      ta.style.height = '1px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      if (active && active.focus) active.focus();
+      return ok;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fallback(); });
+    }
+    return Promise.resolve(fallback());
+  }
+
+  function copyList() {
+    var list = current();
+    if (!C.counts(list.items).left) { showToast('남은 것이 없어서 보낼 내용이 없어요.', false); return; }
+    copyText(C.formatListText(list.name, list.items)).then(function (ok) {
+      showToast(ok ? '남은 ' + C.counts(list.items).left + '개를 복사했어요. 메신저에 붙여 넣으면 돼요.' : '복사하지 못했어요. 브라우저가 클립보드를 막았을 수 있어요.', false);
+    });
+  }
+
+  function shareList() {
+    var list = current();
+    if (!C.counts(list.items).left) { showToast('남은 것이 없어서 보낼 내용이 없어요.', false); return; }
+    navigator.share({ title: list.name + ' 장보기 목록', text: C.formatListText(list.name, list.items) }).catch(function (e) {
+      if (!e || e.name !== 'AbortError') copyList();
+    });
+  }
+
+  // ---------- 장보기 모드 ----------
+  function setWake(text) { el.wake.textContent = text; }
+
+  function requestWake() {
+    wakeWanted = true;
+    if (!navigator.wakeLock || !navigator.wakeLock.request) {
+      setWake('이 브라우저는 화면 켜 두기를 지원하지 않아요.');
+      return;
+    }
+    navigator.wakeLock.request('screen').then(function (lock) {
+      if (!wakeWanted) { lock.release(); return; }
+      wakeLock = lock;
+      setWake('장보는 동안 화면이 꺼지지 않아요.');
+      lock.addEventListener('release', function () {
+        wakeLock = null;
+        if (wakeWanted) setWake('화면 켜 두기가 풀렸어요. 이 화면으로 돌아오면 다시 켜요.');
+      });
+    }).catch(function () {
+      setWake('지금은 화면 켜 두기를 쓸 수 없어요.');
+    });
+  }
+
+  function releaseWake() {
+    wakeWanted = false;
+    if (wakeLock) {
+      var lock = wakeLock;
+      wakeLock = null;
+      lock.release().catch(function () { /* 이미 풀림 */ });
+    }
+  }
+
+  function setMode(on, quiet) {
+    shopping = on;
+    document.body.classList.toggle('shopping', on);
+    el.shopBar.hidden = !on;
+    try {
+      if (on) window.sessionStorage.setItem(MODE_KEY, '1');
+      else window.sessionStorage.removeItem(MODE_KEY);
+    } catch (e) { /* 무시 */ }
+    if (on) {
+      editingId = null;
+      if (listFormMode) { listFormMode = null; el.listForm.hidden = true; }
+      requestWake();
+    } else {
+      releaseWake();
+    }
+    render();
+    if (quiet) return;
+    var target = firstVisible(on ? [el.groups.querySelector('.check'), el.exitMode] : [el.modeBtn, el.name]);
+    if (target) target.focus();
+    announce(on ? '장보기 모드를 켰어요. 산 것을 누르면 아래 ‘담은 것’으로 내려가요.' : '장보기 모드를 껐어요.');
+  }
+
+  function setDetails(open) {
+    detailsOpen = open;
+    el.form.classList.toggle('open', open);
+    el.detailsToggle.setAttribute('aria-expanded', String(open));
+    updateBars();
+  }
+
+  // 아래에 붙은 막대(입력 줄·장보기 막대) 높이만큼 본문과 알림을 띄운다
+  function updateBars() {
+    var hgt = 0;
+    if (shopping) hgt = el.shopBar.offsetHeight;
+    else if (window.getComputedStyle(el.form).position === 'fixed') hgt = el.form.offsetHeight;
+    if (hgt !== barH) {
+      barH = hgt;
+      document.documentElement.style.setProperty('--bar-h', hgt + 'px');
+    }
   }
 
   function isTextField(node) {
@@ -963,9 +2553,23 @@ var ShoppingCore = (function () {
 
   el.name.addEventListener('input', function () {
     if (el.name.getAttribute('aria-invalid') === 'true') { setInvalid(''); showMsg('', ''); }
+    updateAutoAisle();
   });
-  el.qty.addEventListener('input', function () {
-    if (el.qty.getAttribute('aria-invalid') === 'true') { setInvalid(''); showMsg('', ''); }
+  [el.qty, el.price].forEach(function (input) {
+    input.addEventListener('input', function () {
+      if (input.getAttribute('aria-invalid') === 'true') { setInvalid(''); showMsg('', ''); }
+    });
+  });
+
+  // 쉼표·줄바꿈이 든 글을 붙여 넣으면 한 번에 여러 개를 넣는다
+  el.name.addEventListener('paste', function (e) {
+    var data = e.clipboardData || window.clipboardData;
+    var text = data ? data.getData('text') : '';
+    if (!text || !/[\n,，、;；]/.test(text)) return;
+    var entries = C.parseBulk(text);
+    if (entries.length < 2) return;
+    e.preventDefault();
+    addEntries(entries);
   });
 
   el.form.addEventListener('click', function (e) {
@@ -977,36 +2581,99 @@ var ShoppingCore = (function () {
     setInvalid('');
   });
 
-  el.list.addEventListener('change', function (e) {
-    var t = e.target;
-    if (t.dataset.action !== 'toggle') return;
-    var id = t.closest('.item').dataset.id;
-    commit(C.toggleItem(items, id, t.checked), { id: id, part: 'toggle' });
+  el.detailsToggle.addEventListener('click', function () { setDetails(!detailsOpen); });
+
+  el.tabRow.addEventListener('click', function (e) {
+    var tab = e.target.closest('.tab[data-list]');
+    if (tab) switchList(tab.dataset.list);
+  });
+  el.newList.addEventListener('click', function () { openListForm('new'); });
+  el.renameList.addEventListener('click', function () { openListForm('rename'); });
+  el.deleteList.addEventListener('click', deleteList);
+  el.listForm.addEventListener('submit', function (e) { e.preventDefault(); submitListForm(); });
+  el.listCancel.addEventListener('click', function () { closeListForm(); });
+  el.listForm.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeListForm(); }
+  });
+  el.listInput.addEventListener('input', function () {
+    el.listError.textContent = '';
+    el.listInput.removeAttribute('aria-invalid');
   });
 
-  el.list.addEventListener('click', function (e) {
+  el.modeBtn.addEventListener('click', function () { setMode(true); });
+  el.exitMode.addEventListener('click', function () { setMode(false); });
+
+  el.sheet.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.dataset.action === 'toggle') {
+      toggleById(t.closest('.item').dataset.id, t.checked);
+    } else if (t.name === 'aisle' && t.closest('.edit-form')) {
+      t.dataset.touched = '1';
+    }
+  });
+
+  // 수정 중 이름을 바꾸면, 구역을 직접 고르지 않은 동안은 새 이름에 맞춰 구역도 바꿔 둔다
+  el.sheet.addEventListener('input', function (e) {
+    var form = e.target.closest('.edit-form');
+    if (!form || e.target.name !== 'name') return;
+    var select = form.elements.aisle;
+    if (select.dataset.touched !== '1') select.value = C.classifyAisle(e.target.value, state.aislePrefs);
+  });
+
+  el.sheet.addEventListener('click', function (e) {
     var btn = e.target.closest('button[data-action]');
     if (!btn) return;
-    var id = btn.closest('.item').dataset.id;
+    var row = btn.closest('.item');
+    if (!row) return;
+    var id = row.dataset.id;
     var action = btn.dataset.action;
     if (action === 'delete') removeById(id);
     else if (action === 'edit') startEdit(id);
     else if (action === 'cancel-edit') finishEdit(id, 'edit');
   });
 
-  el.list.addEventListener('submit', function (e) {
+  el.sheet.addEventListener('submit', function (e) {
+    if (!e.target.classList.contains('edit-form')) return;
     e.preventDefault();
     saveEdit(e.target);
   });
 
-  el.list.addEventListener('keydown', function (e) {
+  el.sheet.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && e.target.closest('.edit-form')) {
       e.preventDefault();
+      e.stopPropagation();
       finishEdit(e.target.closest('.edit-form').dataset.id, 'edit');
     }
   });
 
+  el.doneToggle.addEventListener('click', function () {
+    doneOpen = !doneOpen;
+    render({ el: el.doneToggle });
+  });
   el.clear.addEventListener('click', clearDoneItems);
+
+  el.tools.addEventListener('click', function (e) {
+    var b = e.target.closest('.chip[data-key]');
+    if (b) quickAdd(b.dataset.key, b);
+  });
+  el.budgetForm.addEventListener('submit', function (e) { e.preventDefault(); saveBudget(); });
+  el.budget.addEventListener('change', saveBudget);
+  el.budget.addEventListener('input', function () {
+    if (el.budget.getAttribute('aria-invalid') === 'true') { el.budget.removeAttribute('aria-invalid'); setBudgetMsg(BUDGET_HINT, ''); }
+  });
+  el.bulkForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var entries = C.parseBulk(el.bulk.value);
+    if (!entries.length) {
+      showToast('추가할 것을 찾지 못했어요. 예: 우유 2, 계란, 사과 3개', false);
+      el.bulk.focus();
+      return;
+    }
+    if (addEntries(entries)) el.bulk.value = '';
+  });
+  el.copy.addEventListener('click', copyList);
+  el.share.addEventListener('click', shareList);
+
   el.toastUndo.addEventListener('click', function () { undo(); });
   el.toastClose.addEventListener('click', hideToast);
   el.toast.addEventListener('mouseenter', function () { clearTimeout(toastTimer); });
@@ -1021,27 +2688,61 @@ var ShoppingCore = (function () {
       if (isTextField(e.target) && e.target.value !== '') return;
       e.preventDefault();
       undo();
-    } else if (e.key === 'Escape' && el.toast.classList.contains('show') && !e.target.closest('.edit-form')) {
-      hideToast();
+    } else if (e.key === 'Escape') {
+      if (shopping) { e.preventDefault(); setMode(false); }
+      else if (el.toast.classList.contains('show')) hideToast();
+      else if (detailsOpen && el.form.contains(e.target) && window.getComputedStyle(el.form).position === 'fixed') {
+        setDetails(false);
+        el.detailsToggle.focus();
+      }
+    } else if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !shopping &&
+               !isTextField(e.target) && (e.target.tagName || '').toLowerCase() !== 'select') {
+      e.preventDefault();
+      el.name.focus();
     }
   });
 
-  // 다른 탭에서 바꾸면 바로 반영 (수정 중이면 끝난 뒤에)
+  // 다른 탭에서 바꾸면 바로 반영 (수정 중이면 끝난 뒤에). 이 탭에서 보던 목록은 그대로 둔다.
   window.addEventListener('storage', function (e) {
     if (e.key !== STORAGE_KEY && e.key !== null) return;
     if (editingId) { externalPending = true; return; }
-    load();
+    load(true);
     render();
   });
 
+  document.addEventListener('visibilitychange', function () {
+    if (wakeWanted && !wakeLock && document.visibilityState === 'visible') requestWake();
+  });
+
+  window.addEventListener('resize', updateBars);
+  if (window.ResizeObserver) {
+    var ro = new ResizeObserver(updateBars);
+    ro.observe(el.form);
+    ro.observe(el.shopBar);
+  }
+
   // ---------- 시작 ----------
+  var iconSlots = document.querySelectorAll('[data-icon]');
+  for (var i = 0; i < iconSlots.length; i++) iconSlots[i].insertBefore(icon(iconSlots[i].dataset.icon), iconSlots[i].firstChild);
+  var endSlots = document.querySelectorAll('[data-icon-end]');
+  for (var j = 0; j < endSlots.length; j++) endSlots[j].appendChild(icon(endSlots[j].dataset.iconEnd));
+  aisleOptions(el.aisle, '');
+  C.AISLES.forEach(function (a) {
+    var li = h('li', null, a.name);
+    li.dataset.aisle = a.id;
+    byId('route-legend').appendChild(li);
+  });
+  if (typeof navigator.share === 'function') el.share.hidden = false;
   try {
-    el.today.textContent = new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' });
+    el.today.textContent = new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' });
   } catch (e) {
     el.today.textContent = '';
   }
-  load();
-  render();
+  load(false);
+  var resume = false;
+  try { resume = window.sessionStorage.getItem(MODE_KEY) === '1'; } catch (e) { resume = false; }
+  if (resume) setMode(true, true);
+  else render();
 })();
 </script>
 </body>

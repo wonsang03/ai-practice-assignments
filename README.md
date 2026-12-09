@@ -31,7 +31,7 @@
 | Study-03 정보처리기사 퀴즈 | [열기](https://wonsang03.github.io/ai-practice-assignments/Study-03/) | 선생님 모드 예시: [보고서](https://wonsang03.github.io/ai-practice-assignments/Study-03/teacher_report.html) (시연용 가상 데이터) |
 | Study-04 냉장고를 부탁해 | 과제 모음 페이지의 카드 | API 키가 필요해 Streamlit Community Cloud에 따로 배포, 접속 비밀번호 필요 ([배포 방법](Study-04/README.md#6-인터넷에-올리기-streamlit-community-cloud)) |
 | Study-05 AI 공감 다이어리 · PDF 요약 | 내려받아 실행 | API 키를 서버에만 두려고 내 PC의 작은 서버(`run.bat`)로 엽니다 |
-| Study-06 쇼핑 리스트 | [열기](https://wonsang03.github.io/ai-practice-assignments/Study-06/shopping-list.html) | 기록은 내 브라우저에만 저장. MCP 설정은 내려받아서 |
+| Study-06 장보기 목록 | [열기](https://wonsang03.github.io/ai-practice-assignments/Study-06/shopping-list.html) | 마트 구역 순서 자동 정리·예산·장보기 모드·목록 여러 개. 기록은 내 브라우저에만 저장. MCP 설정은 내려받아서 |
 | Project 방로그 스캔 | [시작하기](https://wonsang03.github.io/ai-practice-assignments/Project/) · [예시 방](https://wonsang03.github.io/ai-practice-assignments/Project/web/) | 사진 여러 장 3D는 NVIDIA GPU가 있는 내 PC에서 `start.bat`을 켜야 함(시작하기 페이지가 안내·연결). 예시 방·360°는 설치 없이 |
 
 GitHub Pages는 `main` 브랜치의 저장소 맨 위(`/`)를 그대로 보여 줍니다. 첫 화면은 [`index.html`](index.html)입니다.
