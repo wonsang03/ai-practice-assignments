@@ -26,8 +26,6 @@
 
 | 과제 | 바로 실행 | 비고 |
 | --- | --- | --- |
-| Web-01 브라우저 시작 페이지 | [열기](https://wonsang03.github.io/ai-practice-assignments/Web-01/) | 시계·검색·바로가기·날씨(Open-Meteo)·기술 뉴스·할 일. 키 없이 동작, 브라우저 시작 페이지로 설정 가능 |
-| Web-02 마케터 포트폴리오 | [열기](https://wonsang03.github.io/ai-practice-assignments/Web-02/) | PRD대로 만든 예시 인물 포트폴리오(가상 데이터). STARL 케이스 상세, 이력서 PDF |
 | Study-01 손글씨 숫자 인식 | [열기](https://wonsang03.github.io/ai-practice-assignments/Study-01/browser_version/) | 학습한 CNN이 브라우저 안에서 동작 (그림은 전송되지 않음) |
 | Study-02 할 일 관리 | [열기](https://wonsang03.github.io/ai-practice-assignments/Study-02/) · [데스크톱 화면](https://wonsang03.github.io/ai-practice-assignments/Study-02/web_version/) | 기록은 내 브라우저에만 저장. 입력하면 업무·개인·공부를 자동 추천 |
 | Study-03 정보처리기사 퀴즈 | [열기](https://wonsang03.github.io/ai-practice-assignments/Study-03/) | 선생님 모드 예시: [보고서](https://wonsang03.github.io/ai-practice-assignments/Study-03/teacher_report.html) (시연용 가상 데이터) |
@@ -42,8 +40,6 @@ GitHub Pages는 `main` 브랜치의 저장소 맨 위(`/`)를 그대로 보여 �
 
 | 폴더 | 내용 |
 | --- | --- |
-| [`Web-01/`](Web-01/) | 01. AI 어시스턴트 — 브라우저 시작 페이지(시계·검색·날씨·기술 뉴스·할 일, 포스트잇 카드) |
-| [`Web-02/`](Web-02/) | 02. 프롬프트 활용 — [PRD](Web-02/PRD.md)로 만든 마케터 포트폴리오(Hero 지표 차트, STARL 케이스, 이력서 PDF, GA4는 측정 ID를 넣었을 때만 켜짐) |
 | [`Study-01/`](Study-01/) | 03. 손글씨 인식 프로그램 (MNIST, 데스크톱 + 웹 + 브라우저) |
 | [`Study-02/`](Study-02/) | 04~06. 개인용 할 일 관리 애플리케이션 (순수 HTML·CSS·JS) — 05 키워드 자동 분류, 06 데스크톱 화면(`web_version`)·[작업 기록](Study-02/docs/작업-기록.md) |
 | [`Study-03/`](Study-03/) | 07~09. 정보처리기사 퀴즈 게임 (할루시네이션 검증 가이드라인, 스피드 모드·힌트, 통계·프로필, 커스텀 명령어·선생님 모드) |
@@ -57,8 +53,6 @@ GitHub Pages는 `main` 브랜치의 저장소 맨 위(`/`)를 그대로 보여 �
 
 | 과제 | 준비 | 실행 방법 | 자세한 설명 |
 | --- | --- | --- | --- |
-| Web-01 시작 페이지 | 없음 | `index.html` 더블 클릭(날씨·뉴스는 인터넷 필요) | [Web-01/README.md](Web-01/README.md) |
-| Web-02 포트폴리오 | 없음 | `index.html` 더블 클릭. 내 내용으로 바꾸려면 `js/content.js`만 고치기 | [Web-02/README.md](Web-02/README.md) |
 | Study-01 손글씨 인식 | 파이썬 (브라우저 버전은 필요 없음) | `run_desktop.bat` 또는 `run_web.bat` 더블 클릭 (처음 한 번은 학습 때문에 몇 분 걸림). 브라우저 버전은 `browser_version/index.html` 더블 클릭 | [Study-01/README.md](Study-01/README.md) |
 | Study-02 할 일 관리 | 없음 | `index.html` 더블 클릭 | [Study-02/README.md](Study-02/README.md) |
 | Study-03 퀴즈 게임 | 없음 | `index.html` 더블 클릭 | [Study-03/README.md](Study-03/README.md) |
@@ -74,7 +68,6 @@ GitHub Pages는 `main` 브랜치의 저장소 맨 위(`/`)를 그대로 보여 �
 
 | 폴더 | 로직 테스트 | 화면 테스트(크롬 + `pip install playwright`) |
 | --- | --- | --- |
-| Web-01 · Web-02 | `node --test` | `python tests/smoke.py` |
 | Study-01 | `python browser_version/check_parity.py` | |
 | Study-02 | `node --test` | |
 | Study-03 | `node tests/run.js` | |
