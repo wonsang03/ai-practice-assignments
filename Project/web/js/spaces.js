@@ -104,6 +104,16 @@
     return !!(space && space.room && !G.isDefaultBox(space.room) && !G.validateRoom(space.room).length);
   }
 
+  /** 사진 여러 장 공간에서 실제로 사진 찍은 자리 → 핀의 설 자리 후보(pins.js opts.stands). 2026-12-08
+   *  방 맞추기에서 휴대폰 높이(크기)를 고쳤으면 방이 원점 기준으로 같은 비율로 커지므로 찍은 자리도 같이(점 구름과 같은 규칙). */
+  function photoStands(space, room) {
+    room = room || (space && space.room);
+    if (!space || !room || !Array.isArray(space.photos)) return [];
+    var h0 = space.scan && space.scan.camH0, k = h0 && room.camera && room.camera.height ? room.camera.height / h0 : 1;
+    return space.photos.filter(function (p) { return p && isFinite(p.x) && isFinite(p.y); })
+      .map(function (p) { return [p.x * k, p.y * k]; });
+  }
+
   var HOME_TARGET = 25;   // 집 전체 핀 목표(HCI 07 요구사항 4: 이삿날 15분, 핀당 30초 남짓)
 
   /**
@@ -133,7 +143,8 @@
         var res = P.computePins(s.room, {
           shotHeight: opts.shotHeight, profile: profileOf(s.type), spaceType: s.type, spaceName: s.name,
           linkNames: linkNames, entryOpening: entry ? entry.id : null, maxCoveragePins: caps[s.id],
-          frontDoor: !hasEntrance && doors.some(function (o) { return o.to === "outside"; })
+          frontDoor: !hasEntrance && doors.some(function (o) { return o.to === "outside"; }),
+          stands: photoStands(s)
         });
         res.pins.forEach(function (p) { p.space = s.id; p.spaceName = s.name; list.push(p); });
         bySpace[s.id] = res;
@@ -155,7 +166,7 @@
   var api = {
     SPACE_TYPES: SPACE_TYPES, PICK_ORDER: PICK_ORDER, profileOf: profileOf, makeSpaces: makeSpaces,
     spaceStatus: spaceStatus, migrateProject: migrateProject, tourOrder: tourOrder,
-    computeHomePins: computeHomePins, HOME_TARGET: HOME_TARGET
+    computeHomePins: computeHomePins, photoStands: photoStands, HOME_TARGET: HOME_TARGET
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.BLSpaces = api;

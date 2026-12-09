@@ -935,7 +935,8 @@ function computePins() {
   const cur = currentSpace();
   state.homePins = SP.computeHomePins(state.spaces, { shotHeight: shotHeight() });
   state.pins = (cur && state.homePins.bySpace[cur.id]) ||
-    P.computePins(state.room, { shotHeight: shotHeight(), profile: cur ? SP.profileOf(cur.type) : "normal", spaceType: cur && cur.type, spaceName: cur && cur.name });
+    P.computePins(state.room, { shotHeight: shotHeight(), profile: cur ? SP.profileOf(cur.type) : "normal", spaceType: cur && cur.type, spaceName: cur && cur.name,
+      stands: cur ? SP.photoStands(cur, state.room) : [] });
   state.pins.ms = performance.now() - t0;
   renderPins();
 }

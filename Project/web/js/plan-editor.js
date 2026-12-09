@@ -124,6 +124,13 @@ export class PlanEditor {
       if (this.opts.mode === "edit") out.push(`<line class="opening-hit" data-kind="opening" data-i="${i}" x1="${this.X(e[0][0])}" y1="${this.Y(e[0][1])}" x2="${this.X(e[1][0])}" y2="${this.Y(e[1][1])}"><title>${op.type === "door" ? "문" : "창"}: 끌어서 벽을 따라 옮기기</title></line>`);
     });
 
+    // 촬영 위치(원점). 핀 화면에서는 핀보다 먼저 그린다(2026-12-08): 사진 여러 장 방은 찍은 자리에 핀이 서서
+    // 원점에 핀이 놓일 수 있는데, 위에 그리면 그 핀 번호를 가렸다.
+    const camTitle = room.pano && room.pano.source === "photos" ? "기준점(사진 찍은 자리 중 가장 가운데)" : "360° 촬영 위치";
+    const cam = `<circle class="cam-ring" cx="${this.X(0)}" cy="${this.Y(0)}" r="14"/>`
+      + `<circle class="cam" cx="${this.X(0)}" cy="${this.Y(0)}" r="6"><title>${camTitle}</title></circle>`;
+    if (this.opts.mode === "pins") out.push(cam);
+
     // 핀
     if (this.opts.mode === "pins" && state.pins) {
       state.pins.pins.forEach((p) => {
@@ -148,9 +155,7 @@ export class PlanEditor {
       });
     }
 
-    // 촬영 위치
-    out.push(`<circle class="cam-ring" cx="${this.X(0)}" cy="${this.Y(0)}" r="14"/>`);
-    out.push(`<circle class="cam" cx="${this.X(0)}" cy="${this.Y(0)}" r="6"><title>360° 촬영 위치</title></circle>`);
+    if (this.opts.mode !== "pins") out.push(cam);
     this.svg.innerHTML = out.join("");
   }
 
