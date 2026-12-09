@@ -27,15 +27,18 @@
     showDone: true,
     dashboardOpen: true,
     view: 'list', // 'list' | 'calendar'
+    // 키워드 자동 분류 설정 (05강). 이 칸이 없는 옛 데이터는 기본값으로 채웁니다.
+    classify: T.defaultClassify(),
   };
 
   function emptyState() {
-    return { tasks: [], history: {}, settings: { ...DEFAULT_SETTINGS } };
+    return { tasks: [], history: {}, settings: normalizeSettings(null) };
   }
 
   function normalizeSettings(raw) {
-    const s = { ...DEFAULT_SETTINGS };
+    const s = { ...DEFAULT_SETTINGS, classify: T.defaultClassify() };
     if (!raw || typeof raw !== 'object') return s;
+    s.classify = T.normalizeClassify(raw.classify);
     if (raw.category === 'all' || T.categoryIds.includes(raw.category)) s.category = raw.category;
     // 강의 버전은 currentFilter / currentSort / isDarkMode 라는 이름을 씁니다.
     if (T.categoryIds.includes(raw.currentFilter)) s.category = raw.currentFilter;
@@ -188,7 +191,29 @@
     }
     const result = normalizeState(raw, now);
     result.images = normalizeImages(raw && raw.images);
+    // 분류 설정이 들어 있는 파일인지(옛 파일·강의 파일은 없음). '모두 바꾸기'에서 쓸지 정합니다.
+    result.hasClassify = Boolean(raw && raw.settings && raw.settings.classify && typeof raw.settings.classify === 'object');
     return result;
+  }
+
+  /**
+   * 가져오기 적용.
+   *  - merge(합치기): 할 일은 합치고, 분류 설정은 지금 것을 두고 가져온 내 키워드만 더합니다.
+   *  - replace(모두 바꾸기): 할 일·기록을 바꾸고, 파일에 분류 설정이 있으면 그것도 바꿉니다.
+   * 화면 설정(테마·정렬·보기)은 어느 쪽이든 지금 것을 유지합니다.
+   */
+  function applyImport(current, parsed, choice) {
+    const incoming = parsed.state;
+    if (choice === 'merge') {
+      const merged = mergeStates(current, incoming);
+      return { ...merged, settings: { ...current.settings, classify: T.mergeClassify(current.settings.classify, incoming.settings.classify) } };
+    }
+    return {
+      ...current,
+      tasks: incoming.tasks,
+      history: incoming.history,
+      settings: parsed.hasClassify ? { ...current.settings, classify: incoming.settings.classify } : current.settings,
+    };
   }
 
   /** 합치기: 같은 id는 가져온 쪽으로 덮어쓰고, 새 항목은 기존 목록 위에 붙입니다. */
@@ -229,5 +254,7 @@
     parseImport,
     normalizeImages,
     mergeStates,
+    applyImport,
+    normalizeSettings,
   };
 });

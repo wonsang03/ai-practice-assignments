@@ -1,0 +1,6 @@
+# 옵시디언이 열 때마다 바꾸는 창 배치·최근 파일 — 사람마다 달라서 올리지 않는다
+.obsidian/workspace*.json
+# 설치한 플러그인(Claudian 설정에는 내 PC의 claude 경로가 들어간다)
+.obsidian/plugins/
+.obsidian/community-plugins.json
+.trash/

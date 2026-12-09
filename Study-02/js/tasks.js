@@ -579,6 +579,369 @@
   }
 
   // ---------------------------------------------------------------------------
+  // 키워드 자동 분류 (05강)
+  //
+  // 할 일 제목에 들어 있는 단어로 업무·개인·공부 중 어디에 가까운지 점수를 매깁니다.
+  //  - 한국어는 조사·복합어가 붙으므로("회의를", "회의록", "시험공부") 단어 속 일부로도 찾습니다.
+  //  - 그래서 생기는 오탐("업데이트" 속 '데이트', "스마트폰" 속 '마트', "공부방 청소" 속 '공부')은
+  //    더 긴 단어가 먼저 자리를 차지하는 방식으로 막습니다. 가중치 0인 '가림' 단어가 그 역할입니다.
+  //  - 여러 카테고리가 섞이면 한국어 특성상 끝에 오는 단어(중심어)에 조금 더 무게를 줍니다
+  //    ("회사 동료 생일 선물" → 선물).
+  //  - 확신(0~1) = 1등 점수 비율 × 근거의 세기. 확신이 기준보다 낮으면 추천하지 않습니다.
+  //  - 사용자가 추가한 '내 키워드'는 기본 단어보다 먼저 찾고 훨씬 큰 가중치를 줍니다.
+  // ---------------------------------------------------------------------------
+
+  const CLASSIFY_MODES = [
+    { id: 'suggest', label: '추천만' },
+    { id: 'auto', label: '바로 적용' },
+  ];
+  const classifyModeIds = CLASSIFY_MODES.map((m) => m.id);
+  const CLASSIFY_THRESHOLD = { min: 30, max: 95, step: 5, value: 60 };
+  const MAX_KEYWORD = 20;
+  const MAX_CUSTOM_KEYWORDS = 100;
+  const USER_WEIGHT = 6; // 내 키워드: 기본 단어 두 개를 이길 만큼
+  const FULL_SCORE = 3; // 이 점수 이상이면 근거가 충분하다고 봅니다
+  const HEAD_BONUS = 1; // 여러 카테고리가 섞였을 때 맨 끝 단어에 더하는 점수
+
+  // 가중치 3: 거의 확실한 단어 · 2: 대체로 그 카테고리 · 1: 약한 힌트(혼자서는 추천하지 않음)
+  // 띄어쓰기가 있는 단어는 붙여 써도 찾습니다('장 보기' = '장보기').
+  const KEYWORDS = {
+    work: {
+      3: '회의, 미팅, 업무, 회사, 출근, 출장, 외근, 야근, 근무, 재택, 결재, 기안, 품의, 거래처, 클라이언트, 고객사, '
+        + '협력사, 견적, 발주, 납품, 매출, 기획서, 제안서, 보고서, 주간 보고, 월간 보고, 업무 보고, 결과 보고, '
+        + '중간 보고, 인수인계, 회식, 사내, 팀장, 부장, 과장님, 대리님, 차장님, 이사님, 이사회, 대표님, 사무실, '
+        + '세금계산서, 공문, 연봉 협상, 휴가 신청, 연차 신청, 업무 메일, 사업 계획, kpi, okr, meeting',
+      2: '퇴근, 메일, 회신, 동료, 상사, 고객, 계약, 실적, 정산, 프로젝트, 엑셀, 프레젠테이션, ppt, 세미나, 워크숍, '
+        + '워크샵, 컨퍼런스, 배포, 코드 리뷰, 서버, 마케팅, 영업, 예산, 결산, 부서, 면접, 채용, 입사, 인보이스, '
+        + '출고, 입고, 협업, 브리핑, 개선 과제, 추진 과제, 해결 과제, email, report, invoice',
+      1: '스케줄, 서류, 문서, 발표, 개발, 코딩, 일정 조율',
+    },
+    personal: {
+      3: '영화, 드라마, 넷플릭스, 콘서트, 공연, 전시회, 뮤지컬, 운동, 헬스, 요가, 필라테스, 조깅, 등산, 병원, '
+        + '치과, 안과, 피부과, 한의원, 건강검진, 진료, 약국, 약 먹기, 약 타기, 장 보기, 마트, 생일, 기념일, '
+        + '데이트, 가족, 부모님, 엄마, 아빠, 할머니, 할아버지, 청소, 빨래, 설거지, 분리수거, 집안일, 미용실, '
+        + '네일, 여행, 캠핑, 택배, 반품, 공과금, 관리비, 월세, 카드값, 은행 업무, 반려견, 강아지, 고양이, '
+        + '동물병원, 결혼식, 돌잔치, 장례식, 소개팅, gym, movie, netflix',
+      2: '약속, 선물, 쇼핑, 예매, 휴가, 주말, 은행, 세탁소, 게임, 독서, 책 읽기, 일기, 친구, 동창, 수영, '
+        + '자전거, 이사, 요리, 레시피, 맛집, 카페, 다이어트, 영양제, 보험, 적금, 가계부, 세차, 주유, 유튜브, '
+        + '러닝, 산책, 동생, 언니, 오빠, 누나, 고객센터, 미용, 머리 자르기, 취미',
+      1: '예약, 모임, 주문, 구매, 사기, 연락, 안부, 휴식, 낮잠',
+    },
+    study: {
+      3: '공부, 과제, 숙제, 시험, 중간고사, 기말고사, 모의고사, 퀴즈, 강의, 수업, 인강, 레포트, 리포트, 복습, '
+        + '예습, 논문, 학점, 수강 신청, 교수님, 스터디, 팀플, 토익, 토플, 텝스, 오픽, 자격증, 정처기, 수능, '
+        + '문제집, 기출, 영단어, 개강, 종강, 휴강, 독서실, 자료구조, 전공, 독후감, 이러닝, 수행평가, '
+        + 'homework, assignment, exam, quiz, lecture',
+      2: '학교, 학원, 과외, 실습, 실험, 알고리즘, 도서관, 단어, 암기, 필기, 노트 정리, 수학, 영어, 국어, 과학, '
+        + '물리, 화학, 생물, 한국사, 코딩 테스트, 코테, 프로그래밍, 머신러닝, 딥러닝, 졸업, 장학금, 등록금, '
+        + '조교, 학습, 연습 문제, 문제 풀이, 강좌, 교양, 학기, 성적, 출석',
+      1: '발표, 공모전, 자료 조사',
+    },
+    // 가림 단어: 다른 단어 속에 키워드가 우연히 들어 있는 경우. 자리만 차지하고 점수는 없습니다.
+    none: {
+      0: '공부방, 시험 삼아, 회의적, 협회, 청소년, 스마트, 헬스케어, 업데이트, 썸네일',
+    },
+  };
+
+  function defaultClassify() {
+    return {
+      enabled: true,
+      mode: 'suggest', // 'suggest' 추천만 | 'auto' 바로 적용
+      threshold: CLASSIFY_THRESHOLD.value, // 확신 기준(%)
+      learn: true, // '그대로'를 고르면 근거 단어를 내 키워드로 기억
+      custom: Object.fromEntries(categoryIds.map((id) => [id, []])),
+    };
+  }
+
+  /** 띄어쓰기·대소문자와 상관없이 같은 단어인지 비교하는 열쇠 */
+  function keywordKey(word) {
+    return String(word).normalize('NFC').replace(/\s+/g, '').toLowerCase();
+  }
+
+  /** 사용자가 입력한 키워드 정리. 쓸 수 없으면 null */
+  function cleanKeyword(word) {
+    if (typeof word !== 'string') return null;
+    const w = word.normalize('NFC').trim().replace(/^#+/, '').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (!w || w.length > MAX_KEYWORD || /[\u0000-\u001f]/.test(w)) return null;
+    return w;
+  }
+
+  function clampThreshold(value) {
+    const { min, max, step } = CLASSIFY_THRESHOLD;
+    return Math.min(max, Math.max(min, Math.round(value / step) * step));
+  }
+
+  /** 저장된 값·가져온 파일의 분류 설정을 검사합니다. 없거나 틀린 값은 기본값. */
+  function normalizeClassify(raw) {
+    const out = defaultClassify();
+    if (!raw || typeof raw !== 'object') return out;
+    if (typeof raw.enabled === 'boolean') out.enabled = raw.enabled;
+    if (classifyModeIds.includes(raw.mode)) out.mode = raw.mode;
+    if (Number.isFinite(raw.threshold)) out.threshold = clampThreshold(raw.threshold);
+    if (typeof raw.learn === 'boolean') out.learn = raw.learn;
+    const seen = new Set(); // 한 단어는 한 카테고리에만
+    for (const id of categoryIds) {
+      const list = raw.custom && Array.isArray(raw.custom[id]) ? raw.custom[id] : [];
+      for (const item of list) {
+        const w = cleanKeyword(item);
+        if (!w || seen.has(keywordKey(w))) continue;
+        if (out.custom[id].length >= MAX_CUSTOM_KEYWORDS) break;
+        seen.add(keywordKey(w));
+        out.custom[id].push(w);
+      }
+    }
+    return out;
+  }
+
+  function escapeRegExp(text) {
+    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  const ASCII_WORD = /^[a-z0-9 ]+$/;
+  const isAsciiAlnum = (ch) => Boolean(ch) && /[a-z0-9]/.test(ch);
+
+  /**
+   * 키워드 목록으로 찾기 도구를 만듭니다. 긴 단어를 앞에 둔 하나의 정규식이라
+   * 같은 자리에서는 가장 긴 단어가 먼저 걸리고, 걸린 글자는 다시 세지 않습니다.
+   * @param {{word: string, category: string|null, weight: number, user?: boolean}[]} list
+   */
+  function buildMatcher(list) {
+    const entries = new Map(); // 열쇠 → { word, ascii, hits: [{category, weight, user}] }
+    for (const item of list) {
+      const key = keywordKey(item.word);
+      if (!key) continue;
+      let entry = entries.get(key);
+      if (!entry) {
+        entry = { key, word: item.word, ascii: ASCII_WORD.test(item.word), hits: [] };
+        entries.set(key, entry);
+      }
+      const same = entry.hits.find((h) => h.category === item.category);
+      if (same) same.weight = Math.max(same.weight, item.weight);
+      else entry.hits.push({ category: item.category, weight: item.weight, user: Boolean(item.user) });
+    }
+    const sorted = [...entries.values()].sort((a, b) => b.key.length - a.key.length);
+    const source = sorted
+      .map((e) => e.word.toLowerCase().split(' ').filter(Boolean).map(escapeRegExp).join('\\s?'))
+      .join('|');
+    return { entries, re: source ? new RegExp(source, 'g') : null };
+  }
+
+  /** 글에서 키워드가 걸린 자리 목록 */
+  function scanText(text, matcher) {
+    const found = [];
+    if (!matcher.re) return found;
+    for (const m of text.matchAll(matcher.re)) {
+      const entry = matcher.entries.get(keywordKey(m[0]));
+      if (!entry) continue;
+      const start = m.index;
+      const end = start + m[0].length;
+      // 영어 단어는 다른 영어 단어 속에서 걸리지 않게 합니다(exam ↔ example).
+      if (entry.ascii && (isAsciiAlnum(text[start - 1]) || isAsciiAlnum(text[end]))) continue;
+      found.push({ entry, start, end });
+    }
+    return found;
+  }
+
+  let builtinMatcher = null;
+  function getBuiltinMatcher() {
+    if (!builtinMatcher) {
+      const list = [];
+      for (const [category, groups] of Object.entries(KEYWORDS)) {
+        for (const [weight, words] of Object.entries(groups)) {
+          for (const word of words.split(',')) {
+            const w = word.trim();
+            if (w) list.push({ word: w, category: category === 'none' ? null : category, weight: Number(weight) });
+          }
+        }
+      }
+      builtinMatcher = buildMatcher(list);
+    }
+    return builtinMatcher;
+  }
+
+  /** 화면에 보여 줄 기본 키워드 (가림 단어 제외, 가중치 높은 순) */
+  function builtinKeywords() {
+    const out = Object.fromEntries(categoryIds.map((id) => [id, []]));
+    for (const id of categoryIds) {
+      const groups = KEYWORDS[id];
+      for (const weight of Object.keys(groups).sort((a, b) => b - a)) {
+        for (const word of groups[weight].split(',')) {
+          if (word.trim()) out[id].push({ word: word.trim(), weight: Number(weight) });
+        }
+      }
+    }
+    return out;
+  }
+
+  let userMatcherCache = { key: null, matcher: null };
+  function getUserMatcher(custom) {
+    const key = categoryIds.map((id) => (custom && Array.isArray(custom[id]) ? custom[id].join('\u0001') : '')).join('\u0002');
+    if (userMatcherCache.key !== key) {
+      const list = [];
+      for (const id of categoryIds) {
+        for (const word of (custom && custom[id]) || []) {
+          const w = cleanKeyword(word);
+          if (w) list.push({ word: w, category: id, weight: USER_WEIGHT, user: true });
+        }
+      }
+      userMatcherCache = { key, matcher: buildMatcher(list) };
+    }
+    return userMatcherCache.matcher;
+  }
+
+  /**
+   * 할 일 제목을 분류합니다. 확신이 낮아도 1등 카테고리를 돌려주므로,
+   * 추천할지는 suggestCategory()처럼 확신 기준과 비교해서 정합니다.
+   * @returns {{category: string|null, confidence: number, scores: object, evidence: string[]}}
+   *   category: 1등 카테고리(동점이거나 단서가 없으면 null)
+   *   confidence: 0~1 (소수 둘째 자리)
+   *   evidence: 1등 카테고리의 근거가 된 단어 (나온 순서, 최대 3개)
+   */
+  function classifyText(text, classify) {
+    const scores = Object.fromEntries(categoryIds.map((id) => [id, 0]));
+    const empty = { category: null, confidence: 0, scores, evidence: [] };
+    const norm = String(text ?? '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+    if (!norm) return empty;
+
+    // 1) 내 키워드를 먼저 찾고, 그 글자는 가려서 기본 단어가 겹쳐 세지 않게 합니다.
+    const userHits = scanText(norm, getUserMatcher(classify && classify.custom));
+    let masked = norm;
+    if (userHits.length) {
+      // matchAll의 위치는 UTF-16 단위라서 같은 단위(split(''))로 잘라 가립니다(이모지가 섞여도 위치가 맞음).
+      const chars = norm.split('');
+      for (const h of userHits) for (let i = h.start; i < h.end; i += 1) chars[i] = '\u0000';
+      masked = chars.join('');
+    }
+    const hits = userHits.concat(scanText(masked, getBuiltinMatcher())).sort((a, b) => a.start - b.start);
+
+    const counted = hits.filter((h) => h.entry.hits.some((x) => x.category && x.weight > 0));
+    for (const h of counted) {
+      for (const x of h.entry.hits) if (x.category && x.weight > 0) scores[x.category] += x.weight;
+    }
+    const raw = { ...scores };
+    const active = categoryIds.filter((id) => scores[id] > 0);
+    if (!active.length) return empty;
+
+    // 2) 여러 카테고리가 섞였으면 맨 끝 단어(중심어)에 점수를 조금 더 줍니다.
+    if (active.length >= 2) {
+      const last = counted.reduce((a, b) => (b.end >= a.end ? b : a));
+      for (const x of last.entry.hits) if (x.category && x.weight > 0) scores[x.category] += HEAD_BONUS;
+    }
+
+    const ranked = [...categoryIds].sort((a, b) => scores[b] - scores[a]);
+    const total = categoryIds.reduce((sum, id) => sum + scores[id], 0);
+    const best = ranked[0];
+    const share = scores[best] / total;
+    if (scores[best] === scores[ranked[1]]) {
+      return { category: null, confidence: Math.round(share * 100) / 100, scores, evidence: [] };
+    }
+    const strength = Math.min(1, raw[best] / FULL_SCORE);
+    const evidence = [];
+    for (const h of counted) {
+      if (!h.entry.hits.some((x) => x.category === best && x.weight > 0)) continue;
+      if (!evidence.includes(h.entry.word)) evidence.push(h.entry.word);
+    }
+    return {
+      category: best,
+      confidence: Math.round(share * strength * 100) / 100,
+      scores,
+      evidence: evidence.slice(0, 3),
+    };
+  }
+
+  /**
+   * 고른 카테고리와 다른 카테고리를 추천할 만큼 확신하면 추천 내용을, 아니면 null.
+   * 켜기/끄기는 부르는 쪽에서 확인합니다(재분류는 꺼져 있어도 쓸 수 있게).
+   */
+  function suggestCategory(text, chosen, classify) {
+    const settings = classify || defaultClassify();
+    const result = classifyText(text, settings);
+    if (!result.category || result.category === chosen) return null;
+    if (Math.round(result.confidence * 100) < settings.threshold) return null;
+    return { category: result.category, confidence: result.confidence, evidence: result.evidence };
+  }
+
+  /**
+   * 자동 재분류 미리 보기: 카테고리를 바꾸면 좋을 할 일 목록.
+   * @returns {{id, text, from, to, confidence, evidence, completed}[]}
+   */
+  function planReclassify(tasks, classify, { includeDone = false } = {}) {
+    const out = [];
+    for (const task of tasks) {
+      if (task.completed && !includeDone) continue;
+      const s = suggestCategory(task.text, task.category, classify);
+      if (s) out.push({ id: task.id, text: task.text, from: task.category, to: s.category, confidence: s.confidence, evidence: s.evidence, completed: task.completed });
+    }
+    return out;
+  }
+
+  /** 고른 항목의 카테고리를 바꿉니다. changes: [{id, to}] */
+  function applyCategoryChanges(tasks, changes, now = new Date()) {
+    const target = new Map(changes.filter((c) => categoryIds.includes(c.to)).map((c) => [c.id, c.to]));
+    const iso = now.toISOString();
+    return tasks.map((t) => (target.has(t.id) && t.category !== target.get(t.id)
+      ? { ...t, category: target.get(t.id), updatedAt: iso }
+      : t));
+  }
+
+  /**
+   * 내 키워드 추가. 다른 카테고리에 있던 같은 단어는 옮깁니다.
+   * @returns {{classify: object, status: 'added'|'moved'|'exists'|'invalid'|'full', word?: string, movedFrom?: string}}
+   */
+  function addKeyword(classify, word, category) {
+    const w = cleanKeyword(word);
+    if (!w || !categoryIds.includes(category)) return { classify, status: 'invalid' };
+    const key = keywordKey(w);
+    if (classify.custom[category].some((x) => keywordKey(x) === key)) return { classify, status: 'exists', word: w };
+    if (classify.custom[category].length >= MAX_CUSTOM_KEYWORDS) return { classify, status: 'full', word: w };
+    let movedFrom = null;
+    const custom = {};
+    for (const id of categoryIds) {
+      custom[id] = classify.custom[id].filter((x) => {
+        if (keywordKey(x) !== key) return true;
+        movedFrom = id;
+        return false;
+      });
+    }
+    custom[category] = [...custom[category], w];
+    return { classify: { ...classify, custom }, status: movedFrom ? 'moved' : 'added', word: w, movedFrom };
+  }
+
+  function removeKeyword(classify, word, category) {
+    const key = keywordKey(word);
+    if (!categoryIds.includes(category)) return classify;
+    return { ...classify, custom: { ...classify.custom, [category]: classify.custom[category].filter((x) => keywordKey(x) !== key) } };
+  }
+
+  /** '그대로'를 골랐을 때: 근거 단어들을 고른 카테고리의 내 키워드로 기억합니다. */
+  function learnKeywords(classify, words, category) {
+    let next = classify;
+    const learned = [];
+    for (const word of words) {
+      const r = addKeyword(next, word, category);
+      next = r.classify;
+      if (r.status === 'added' || r.status === 'moved') learned.push(r.word);
+    }
+    return { classify: next, learned };
+  }
+
+  /** 가져오기(합치기): 지금 설정은 그대로 두고, 가져온 내 키워드 중 없는 단어만 더합니다. */
+  function mergeClassify(current, incoming) {
+    const base = normalizeClassify(current);
+    const extra = normalizeClassify(incoming);
+    const custom = Object.fromEntries(categoryIds.map((id) => [id, [...base.custom[id]]]));
+    const seen = new Set(categoryIds.flatMap((id) => base.custom[id].map(keywordKey)));
+    for (const id of categoryIds) {
+      for (const w of extra.custom[id]) {
+        if (seen.has(keywordKey(w)) || custom[id].length >= MAX_CUSTOM_KEYWORDS) continue;
+        seen.add(keywordKey(w));
+        custom[id].push(w);
+      }
+    }
+    return { ...base, custom };
+  }
+
+  // ---------------------------------------------------------------------------
   // 표시용 문구
   // ---------------------------------------------------------------------------
 
@@ -689,5 +1052,22 @@
     formatLongDate,
     formatShortDate,
     formatPeriod,
+    CLASSIFY_MODES,
+    CLASSIFY_THRESHOLD,
+    MAX_KEYWORD,
+    MAX_CUSTOM_KEYWORDS,
+    defaultClassify,
+    normalizeClassify,
+    cleanKeyword,
+    keywordKey,
+    builtinKeywords,
+    classifyText,
+    suggestCategory,
+    planReclassify,
+    applyCategoryChanges,
+    addKeyword,
+    removeKeyword,
+    learnKeywords,
+    mergeClassify,
   };
 });

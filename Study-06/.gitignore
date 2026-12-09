@@ -1,0 +1,22 @@
+# 토큰 - 절대 올리지 않는다 (.env.example 만 올린다)
+.env
+.env.*
+!.env.example
+
+# Playwright MCP 출력 폴더: 콘솔 로그·페이지 스냅샷 등이 계속 쌓인다.
+# 16강 결과물인 스크린샷 한 장만 저장소에 남긴다.
+.playwright-mcp/*
+!.playwright-mcp/shopping-list-test.png
+
+# Claude Code 개인 설정(승인한 권한·MCP 선택 등)
+.claude/settings.local.json
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Editors and OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

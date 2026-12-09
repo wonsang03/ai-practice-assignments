@@ -387,3 +387,190 @@ test('ICS: 긴 줄은 75바이트로 접고, 한글 글자가 쪼개지지 않�
   const unfolded = text.replace(/\r\n /g, '');
   assert.ok(unfolded.includes('SUMMARY:' + '가'.repeat(60)));
 });
+
+// ---------------------------------------------------------------------------
+// 키워드 자동 분류 (05강)
+// ---------------------------------------------------------------------------
+
+const CLS = T.defaultClassify();
+const categoryOf = (text, cls = CLS) => T.classifyText(text, cls).category;
+
+test('자동 분류: 강의 예시 — 업무로 둔 "영화 보러 가기"는 개인으로 추천', () => {
+  const s = T.suggestCategory('영화 보러 가기', 'work', CLS);
+  assert.equal(s.category, 'personal');
+  assert.equal(s.confidence, 1);
+  assert.deepEqual(s.evidence, ['영화']);
+  // 이미 개인을 골랐으면 물어볼 필요가 없습니다.
+  assert.equal(T.suggestCategory('영화 보러 가기', 'personal', CLS), null);
+});
+
+test('자동 분류: 강의 예시 — "내일 회사 스케줄 확인"은 업무', () => {
+  const r = T.classifyText('내일 회사 스케줄 확인', CLS);
+  assert.equal(r.category, 'work');
+  assert.ok(r.evidence.includes('회사'));
+  assert.equal(T.suggestCategory('내일 회사 스케줄 확인', 'personal', CLS).category, 'work');
+});
+
+test('자동 분류: 실제로 자주 쓰는 할 일 (업무)', () => {
+  for (const text of ['팀 회의 준비하기', '프로젝트 기획서 검토', '주간 보고', '거래처에 견적서 메일 보내기',
+    '부장님 결재 받기', '출장 경비 정산', '월간보고서 작성', '앱 업데이트 배포', 'meeting with client']) {
+    assert.equal(categoryOf(text), 'work', text);
+  }
+});
+
+test('자동 분류: 실제로 자주 쓰는 할 일 (개인)', () => {
+  for (const text of ['주말 가족 모임 장소 예약', '헬스장 가기', '치과 예약', '엄마 생일 선물 사기', '마트에서 장보기',
+    '빨래 돌리기', '친구랑 저녁 약속', '택배 반품', '영화관 예매', '퇴근 후 운동']) {
+    assert.equal(categoryOf(text), 'personal', text);
+  }
+});
+
+test('자동 분류: 실제로 자주 쓰는 할 일 (공부)', () => {
+  for (const text of ['자료구조 과제', '영어 단어 외우기', '중간고사 대비 복습', '토익 모의고사 풀기', '알고리즘 강의 듣기',
+    '레포트 제출', '도서관에서 자료 조사', '팀플 발표 준비', '머신러닝 과제']) {
+    assert.equal(categoryOf(text), 'study', text);
+  }
+});
+
+test('자동 분류: 조사가 붙거나 붙여 쓴 복합어도 찾습니다', () => {
+  assert.equal(categoryOf('회의를 잡기'), 'work');
+  assert.equal(categoryOf('회의록 정리'), 'work');
+  assert.equal(categoryOf('시험공부'), 'study');
+  assert.equal(categoryOf('기말고사 시험공부 계획'), 'study');
+  assert.equal(categoryOf('마트 장 보기'), 'personal');
+  assert.equal(categoryOf('마트 장보기'), 'personal'); // 띄어 쓰든 붙여 쓰든
+});
+
+test('자동 분류: 다른 단어 속에 우연히 들어간 키워드는 세지 않습니다', () => {
+  assert.equal(categoryOf('공부방 청소'), 'personal'); // '공부'가 아니라 청소
+  assert.equal(categoryOf('청소년 교육 자료 만들기'), null); // '청소'가 아님
+  assert.equal(categoryOf('스마트폰 요금 확인'), null); // '마트'가 아님
+  assert.equal(categoryOf('썸네일 만들기'), null); // '네일'이 아님
+  assert.equal(T.classifyText('앱 업데이트 배포', CLS).evidence.includes('데이트'), false);
+  assert.equal(categoryOf('example 코드 정리'), null); // 영어는 단어 단위로(exam ↔ example)
+  assert.equal(categoryOf('은행 업무 보기'), 'personal'); // 긴 표현이 '업무'보다 먼저
+});
+
+test('자동 분류: 단서가 약하거나 섞여 있으면 추천하지 않습니다', () => {
+  assert.equal(T.suggestCategory('스케줄 확인', 'personal', CLS), null); // 약한 단어 하나뿐
+  assert.equal(T.suggestCategory('물 마시기', 'work', CLS), null); // 단서 없음
+  assert.equal(T.suggestCategory('업무 과제', 'personal', CLS), null); // 업무·공부가 섞임
+  assert.equal(T.suggestCategory('', 'work', CLS), null);
+  // 섞여 있으면 끝에 오는 중심어 쪽으로 기웁니다.
+  assert.equal(categoryOf('회사 동료 생일 선물'), 'personal');
+  assert.ok(T.classifyText('회사 동료 생일 선물', CLS).confidence < 0.6);
+});
+
+test('자동 분류: 확신 기준을 낮추면 약한 단서도 추천합니다', () => {
+  assert.equal(T.suggestCategory('스케줄 확인', 'personal', { ...CLS, threshold: 30 }).category, 'work');
+  assert.equal(T.suggestCategory('앱 업데이트 배포', 'personal', { ...CLS, threshold: 70 }), null); // 67%
+  assert.equal(T.suggestCategory('앱 업데이트 배포', 'personal', { ...CLS, threshold: 60 }).category, 'work');
+});
+
+test('자동 분류: 내 키워드가 기본 단어보다 우선합니다', () => {
+  const { classify, status } = T.addKeyword(CLS, '  #영화 ', 'work');
+  assert.equal(status, 'added');
+  assert.deepEqual(classify.custom.work, ['영화']);
+  assert.equal(categoryOf('영화 보러 가기', classify), 'work');
+  assert.equal(categoryOf('영화관 예매', classify), 'work'); // '영화관'(개인)보다 내 키워드가 먼저
+  assert.equal(T.suggestCategory('영화 보러 가기', 'work', classify), null);
+  assert.deepEqual(CLS.custom.work, []); // 원래 설정은 그대로(불변)
+});
+
+test('내 키워드: 다른 카테고리에 있던 단어는 옮기고, 중복·빈 값은 막습니다', () => {
+  let c = T.addKeyword(CLS, '사보', 'work').classify;
+  const moved = T.addKeyword(c, '사보', 'personal');
+  assert.equal(moved.status, 'moved');
+  assert.equal(moved.movedFrom, 'work');
+  assert.deepEqual(moved.classify.custom, { work: [], personal: ['사보'], study: [] });
+  assert.equal(T.addKeyword(moved.classify, '사 보', 'personal').status, 'exists'); // 띄어쓰기만 다른 같은 단어
+  assert.equal(T.addKeyword(c, '   ', 'work').status, 'invalid');
+  assert.equal(T.addKeyword(c, 'a'.repeat(T.MAX_KEYWORD + 1), 'work').status, 'invalid');
+  assert.equal(T.addKeyword(c, '단어', 'nope').status, 'invalid');
+  c = T.removeKeyword(moved.classify, '사보', 'personal');
+  assert.deepEqual(c.custom.personal, []);
+});
+
+test('학습: "그대로"를 고르면 근거 단어를 그 카테고리 키워드로 기억해 다시 묻지 않습니다', () => {
+  const s = T.suggestCategory('넷플릭스 영화 리뷰 작성', 'work', CLS);
+  assert.equal(s.category, 'personal');
+  const { classify, learned } = T.learnKeywords(CLS, s.evidence, 'work');
+  assert.deepEqual(learned, ['영화', '넷플릭스'].filter((w) => s.evidence.includes(w)).sort((a, b) => s.evidence.indexOf(a) - s.evidence.indexOf(b)));
+  assert.equal(T.suggestCategory('넷플릭스 영화 리뷰 작성', 'work', classify), null);
+  assert.equal(T.suggestCategory('영화 보러 가기', 'work', classify), null);
+});
+
+test('자동 재분류: 바꿀 항목만 미리 보여 주고, 고른 것만 바꿉니다', () => {
+  const tasks = [
+    T.createTask({ text: '영화 보러 가기', category: 'work' }, NOW),
+    T.createTask({ text: '내일 회사 스케줄 확인', category: 'personal' }, NOW),
+    T.createTask({ text: '자료구조 과제', category: 'study' }, NOW), // 이미 맞음
+    T.createTask({ text: '물 마시기', category: 'work' }, NOW), // 단서 없음
+    { ...T.createTask({ text: '토익 접수', category: 'personal' }, NOW), completed: true, completedAt: NOW.toISOString() },
+  ];
+  const plan = T.planReclassify(tasks, CLS);
+  assert.deepEqual(plan.map((p) => [p.text, p.from, p.to]), [
+    ['영화 보러 가기', 'work', 'personal'],
+    ['내일 회사 스케줄 확인', 'personal', 'work'],
+  ]);
+  assert.equal(T.planReclassify(tasks, CLS, { includeDone: true }).length, 3); // 완료한 일도 포함하면 토익까지
+
+  const later = new Date(2026, 9, 1, 9, 0);
+  const next = T.applyCategoryChanges(tasks, [{ id: plan[0].id, to: plan[0].to }, { id: tasks[2].id, to: 'nope' }], later);
+  assert.equal(next[0].category, 'personal');
+  assert.equal(next[0].updatedAt, later.toISOString());
+  assert.equal(next[1].category, 'personal'); // 고르지 않은 항목은 그대로
+  assert.equal(next[2], tasks[2]); // 잘못된 카테고리는 무시
+});
+
+test('분류 설정: 저장 후 다시 불러와도 그대로, 잘못된 값은 기본값으로', () => {
+  const backend = memoryBackend();
+  const store = S.createStore(backend);
+  const state = S.emptyState();
+  state.settings.classify = { ...T.addKeyword(state.settings.classify, '사보', 'work').classify, enabled: false, mode: 'auto', threshold: 75, learn: false };
+  store.save(state);
+  const loaded = S.createStore(backend).load(NOW).state.settings.classify;
+  assert.deepEqual(loaded, { enabled: false, mode: 'auto', threshold: 75, learn: false, custom: { work: ['사보'], personal: [], study: [] } });
+
+  const bad = S.normalizeSettings({ classify: { enabled: 'yes', mode: 'magic', threshold: 999, custom: { work: ['회의', '', 42, '회 의'], personal: '영화', study: ['회의'] } } }).classify;
+  assert.equal(bad.enabled, true);
+  assert.equal(bad.mode, 'suggest');
+  assert.equal(bad.threshold, T.CLASSIFY_THRESHOLD.max);
+  assert.deepEqual(bad.custom, { work: ['회의'], personal: [], study: [] }); // 한 단어는 한 곳에만
+  assert.equal(S.normalizeSettings({ classify: { threshold: 62 } }).classify.threshold, 60); // 5% 단위
+});
+
+test('분류 설정: 이 기능이 없던 옛 데이터·강의 파일도 기본값으로 읽힙니다', () => {
+  const backend = memoryBackend();
+  backend.setItem(S.KEY, JSON.stringify({ version: 1, tasks: [{ id: 'a', text: '옛 할 일', category: 'work' }], history: {}, settings: { theme: 'dark', view: 'calendar' } }));
+  const { state } = S.createStore(backend).load(NOW);
+  assert.equal(state.tasks[0].text, '옛 할 일');
+  assert.equal(state.settings.theme, 'dark');
+  assert.deepEqual(state.settings.classify, T.defaultClassify());
+  assert.deepEqual(S.emptyState().settings.classify, T.defaultClassify());
+  // 기본값 객체를 공유하지 않습니다(한쪽을 고쳐도 다른 쪽은 그대로).
+  S.emptyState().settings.classify.custom.work.push('x');
+  assert.deepEqual(S.emptyState().settings.classify.custom.work, []);
+});
+
+test('분류 설정: 내보내기에 들어가고, 가져올 때 합치기·모두 바꾸기 규칙을 따릅니다', () => {
+  const current = S.emptyState();
+  current.settings.classify = { ...T.addKeyword(current.settings.classify, '사보', 'work').classify, threshold: 80 };
+  const exported = S.buildExport(current, {}, NOW);
+  assert.equal(exported.settings.classify.threshold, 80);
+
+  const fileState = { tasks: [{ text: '가져온 일' }], settings: { classify: { threshold: 40, custom: { work: ['사보'], personal: ['동호회'], study: [] } } } };
+  const parsed = S.parseImport(JSON.stringify(fileState), NOW);
+  assert.equal(parsed.hasClassify, true);
+  const merged = S.applyImport(current, parsed, 'merge');
+  assert.equal(merged.settings.classify.threshold, 80); // 지금 설정 유지
+  assert.deepEqual(merged.settings.classify.custom, { work: ['사보'], personal: ['동호회'], study: [] }); // 키워드만 더함
+  assert.equal(merged.tasks.length, 1);
+  const replaced = S.applyImport(current, parsed, 'replace');
+  assert.equal(replaced.settings.classify.threshold, 40);
+
+  // 분류 설정이 없는 파일로 모두 바꾸기를 해도 내 설정은 지워지지 않습니다.
+  const legacy = S.parseImport(JSON.stringify([{ text: '옛 파일' }]), NOW);
+  assert.equal(legacy.hasClassify, false);
+  assert.equal(S.applyImport(current, legacy, 'replace').settings.classify.threshold, 80);
+});

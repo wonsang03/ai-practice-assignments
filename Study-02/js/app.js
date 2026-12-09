@@ -47,8 +47,12 @@
     calYear: now0.getFullYear(),
     calMonth: now0.getMonth(),
     calDay: todayKey(),
-    detail: null, // { id, images: string[] } 상세 창에서 고치는 중인 사본
+    detail: null, // { id, base, images: string[] } 상세 창에서 고치는 중인 사본
     imagesOk: false,
+    suggest: null, // { id, text, from, to, evidence, confidence } 방금 추가한 할 일의 카테고리 추천
+    catTouched: false, // 이번 입력에서 사용자가 카테고리 상자를 직접 골랐는지
+    reclassPlan: [], // 자동 재분류 미리 보기
+    clsUndo: null, // 분류 설정 '기본값으로 되돌리기' 직전 설정
   };
 
   let undo = null; // { label, snapshot }
@@ -93,15 +97,37 @@
     'imageFile', 'imageHint', 'imageCounter', 'detailMeta', 'detailDelete', 'detailCancel',
     'viewerDialog', 'viewerImg',
     'toast', 'toastText', 'toastUndo', 'announcer',
+    // 자동 분류 (05강)
+    'listTitle', 'suggestBar', 'suggestText', 'suggestWhy', 'suggestAccept', 'suggestKeep', 'suggestClose',
+    'reclassBtn', 'classifyBtn', 'classifyState',
+    'reclassDialog', 'reclassSummary', 'reclassIncludeDone', 'reclassToggleAll', 'reclassList', 'reclassEmpty', 'reclassApply',
+    'classifyDialog', 'clsEnabled', 'clsThreshold', 'clsThresholdOut', 'clsLearn', 'clsTry', 'clsTryResult',
+    'clsCustom', 'clsBuiltin', 'clsMsg', 'clsReset', 'clsUndo',
   ].map((id) => [id, $(id)]));
   const viewButtons = [...document.querySelectorAll('.view-switch [data-view]')];
+  const modeRadios = [...document.querySelectorAll('input[name="clsMode"]')];
 
   // ---------------------------------------------------------------------------
   // 상태 변경 → 저장 → 다시 그리기
   // ---------------------------------------------------------------------------
 
-  function commit(next, { undoLabel, toast, announce } = {}) {
-    if (undoLabel) undo = { label: undoLabel, snapshot: { tasks: state.tasks, history: state.history } };
+  /**
+   * 상태를 바꾸고 저장한 뒤 다시 그립니다.
+   * undoLabel을 주면 바뀌기 전 상태를 기억해 되돌리기(토스트 버튼·Ctrl+Z)를 띄웁니다.
+   * undoSnapshot으로 되돌릴 상태를 직접 줄 수도 있습니다(자동 분류: 추가는 두고 카테고리만 되돌리기).
+   */
+  function commit(next, { undoLabel, undoSnapshot, toast, announce } = {}) {
+    if (undoLabel) {
+      const snapshot = undoSnapshot ?? { tasks: state.tasks, history: state.history };
+      // 분류 설정이 함께 바뀌는 일(가져오기·학습)이면 그것도 되돌립니다.
+      if (next.settings.classify !== state.settings.classify) snapshot.classify = state.settings.classify;
+      undo = { label: undoLabel, snapshot };
+    } else if (undo && (next.tasks !== state.tasks || next.settings.classify !== state.settings.classify)) {
+      // 되돌리기는 '방금 한 일' 하나만: 그 뒤에 목록이 또 바뀌면 옛 상태로 되돌려 새 변경(추가한 할 일 등)을
+      // 잃지 않도록 되돌리기를 없앱니다.
+      undo = null;
+      els.toastUndo.hidden = true;
+    }
     state = next;
     persist();
     render();
@@ -130,6 +156,7 @@
     const { snapshot } = undo;
     undo = null;
     state = { ...state, tasks: snapshot.tasks, history: snapshot.history };
+    if (snapshot.classify) state.settings = { ...state.settings, classify: snapshot.classify };
     persist();
     render();
     showToast('되돌렸어요');
@@ -153,25 +180,35 @@
       return;
     }
     const fromTokens = Boolean(parsed.due);
+    const chosen = parsed.category ?? els.catSelect.value;
     const task = T.createTask({
       text: parsed.text,
-      category: parsed.category ?? els.catSelect.value,
+      category: chosen,
       start: fromTokens ? parsed.start : (els.startInput.value || null),
       due: fromTokens ? parsed.due : (els.dueInput.value || null),
       repeat: parsed.repeat ?? 'none',
       order: T.topOrder(state.tasks),
     });
 
+    // 자동 분류: #업무처럼 직접 적은 태그가 있으면 묻지 않습니다.
+    // '바로 적용'이어도 사용자가 이번에 카테고리 상자를 직접 골랐으면 바꾸지 않고 추천만 합니다.
+    const cls = state.settings.classify;
+    const suggestion = !parsed.category && cls.enabled ? T.suggestCategory(task.text, chosen, cls) : null;
+    const autoApply = suggestion && cls.mode === 'auto' && !ui.catTouched;
+    const finalTask = autoApply ? { ...task, category: suggestion.category } : task;
+    ui.catTouched = false;
+    hideSuggestion();
+
     // 새 항목이 지금 필터에 가려지면 필터를 풀어서 바로 보이게 합니다.
-    if (!T.matchesFilter(task, { category: state.settings.category, query: ui.query })) {
+    if (!T.matchesFilter(finalTask, { category: state.settings.category, query: ui.query })) {
       ui.query = '';
       els.searchInput.value = '';
       state = { ...state, settings: { ...state.settings, category: 'all' } };
     }
 
-    // 달력 보기에서는 새 일정의 마감일(없으면 시작일)로 이동해서 보여 줍니다.
-    if (state.settings.view === 'calendar') {
-      const span = T.taskSpan(task);
+    // 달력 보기(데스크톱 화면에서는 오른쪽 달력)에서는 새 일정의 마감일(없으면 시작일)로 이동합니다.
+    if (state.settings.view === 'calendar' || isSplit()) {
+      const span = T.taskSpan(finalTask);
       goToDay(span.end);
     }
 
@@ -179,8 +216,111 @@
     els.startInput.value = '';
     els.dueInput.value = '';
     renderParsePreview();
-    updateTasks((tasks) => [task, ...tasks], { announce: `"${task.text}" 추가됨` });
+    if (autoApply) {
+      // 되돌리면 할 일은 남기고 카테고리만 처음 고른 것으로 돌아갑니다.
+      const label = categoryLabel(finalTask.category);
+      commit({ ...state, tasks: [finalTask, ...state.tasks] }, {
+        undoLabel: `"${shorten(finalTask.text)}"${j(finalTask.text, '을/를')} ${label}${j(label, '으로/로')} 분류했어요`,
+        undoSnapshot: { tasks: [task, ...state.tasks], history: state.history },
+        announce: `"${finalTask.text}" 추가됨, 키워드 ${suggestion.evidence.join(', ')}${j(suggestion.evidence.join(), '으로/로')} ${label}에 분류`,
+      });
+    } else {
+      updateTasks((tasks) => [task, ...tasks], { announce: `"${task.text}" 추가됨` });
+      if (suggestion) showSuggestion(task, suggestion);
+    }
     nodes.get(task.id)?.el.scrollIntoView({ block: 'nearest', behavior: REDUCED_MOTION.matches ? 'auto' : 'smooth' });
+  }
+
+  function categoryLabel(id) {
+    return T.CATEGORIES.find((c) => c.id === id)?.label ?? id;
+  }
+
+  /**
+   * 받침에 맞는 조사: j('개인', '으로/로') → '으로', j('업무', '으로/로') → '로', j('영화', '을/를') → '를'.
+   * 한글로 끝나지 않으면 '을(를)'·'(으)로'처럼 둘 다 적습니다.
+   */
+  function j(word, pair) {
+    const [withFinal, without] = pair.split('/');
+    const code = String(word).trim().slice(-1).charCodeAt(0) - 0xac00;
+    if (!(code >= 0 && code <= 11171)) return pair === '으로/로' ? '(으)로' : `${withFinal}(${without})`;
+    const final = code % 28;
+    if (pair === '으로/로') return final === 0 || final === 8 ? '로' : '으로'; // 받침 없음·ㄹ받침은 '로'
+    return final ? withFinal : without;
+  }
+
+  function shorten(text, max = 24) {
+    return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 자동 분류: 추가한 직후의 추천 바 (확인 창 대신 입력창 바로 아래에 뜹니다)
+  // ---------------------------------------------------------------------------
+
+  function showSuggestion(task, suggestion) {
+    ui.suggest = { id: task.id, text: task.text, from: task.category, to: suggestion.category, evidence: suggestion.evidence, confidence: suggestion.confidence };
+    renderSuggestion();
+    say(`"${task.text}"${j(task.text, '을/를')} ${categoryLabel(suggestion.category)}${j(categoryLabel(suggestion.category), '으로/로')} 바꿀까요? 근거: ${suggestion.evidence.join(', ')}. 바꾸려면 Alt+Enter`);
+  }
+
+  function renderSuggestion() {
+    const s = ui.suggest;
+    els.suggestBar.hidden = !s;
+    if (!s) return;
+    const to = categoryLabel(s.to);
+    const from = categoryLabel(s.from);
+    els.suggestBar.dataset.category = s.to;
+    els.suggestText.replaceChildren(
+      el('strong', {}, `"${shorten(s.text, 30)}"`), ' → ',
+      el('span', { className: `tag cat-${s.to}` }, el('i', { className: 'dot' }), to), `${j(to, '으로/로')} 바꿀까요?`);
+    els.suggestWhy.textContent = `근거: ${s.evidence.join(', ')} · 확신 ${Math.round(s.confidence * 100)}%`;
+    els.suggestAccept.replaceChildren(`${to}${j(to, '으로/로')}`, el('kbd', { className: 'kbd-hint' }, 'Alt+Enter'));
+    els.suggestAccept.setAttribute('aria-label', `${to}${j(to, '으로/로')} 바꾸기 (Alt+Enter)`);
+    els.suggestKeep.textContent = `${from} 그대로`;
+    els.suggestKeep.title = state.settings.classify.learn
+      ? `${from}${j(from, '으로/로')} 두고, '${s.evidence.join(', ')}'${j(s.evidence.join(), '은/는')} 다음부터 ${from}${j(from, '으로/로')} 분류해요`
+      : `${from}${j(from, '으로/로')} 둬요`;
+  }
+
+  /** 추천 바를 닫습니다. 추천받은 할 일은 처음 고른 카테고리 그대로 남습니다. */
+  function hideSuggestion() {
+    if (!ui.suggest) return;
+    const hadFocus = els.suggestBar.contains(document.activeElement);
+    ui.suggest = null;
+    renderSuggestion();
+    if (hadFocus) els.taskInput.focus();
+  }
+
+  function acceptSuggestion() {
+    const s = ui.suggest;
+    if (!s) return;
+    hideSuggestion();
+    const task = findTask(s.id);
+    if (!task || task.category !== s.from) return;
+    // 지금 걸린 카테고리 필터에 가려지면 필터를 풀어 바뀐 항목이 보이게 합니다.
+    if (state.settings.category !== 'all' && state.settings.category !== s.to) {
+      state = { ...state, settings: { ...state.settings, category: 'all' } };
+    }
+    commit({ ...state, tasks: T.applyCategoryChanges(state.tasks, [{ id: s.id, to: s.to }]) }, {
+      undoLabel: `${categoryLabel(s.to)}${j(categoryLabel(s.to), '으로/로')} 바꿨어요`,
+      announce: `"${task.text}" 카테고리를 ${categoryLabel(s.to)}${j(categoryLabel(s.to), '으로/로')} 바꿨어요`,
+    });
+  }
+
+  /** '그대로': 고른 카테고리를 두고, 학습이 켜져 있으면 근거 단어를 그 카테고리 키워드로 기억합니다. */
+  function keepSuggestion() {
+    const s = ui.suggest;
+    if (!s) return;
+    hideSuggestion();
+    const cls = state.settings.classify;
+    if (!cls.learn) {
+      say(`${categoryLabel(s.from)} 그대로 두었어요`);
+      return;
+    }
+    const { classify, learned } = T.learnKeywords(cls, s.evidence, s.from);
+    if (!learned.length) return;
+    commit({ ...state, settings: { ...state.settings, classify } }, {
+      undoLabel: `'${learned.join("', '")}'${j(learned.join(), '은/는')} 이제 ${categoryLabel(s.from)}${j(categoryLabel(s.from), '으로/로')} 분류해요`,
+    });
   }
 
   /** 완료 상태를 바꾼 새 할 일과 기록을 돌려줍니다. */
@@ -271,7 +411,13 @@
   function openDetail(id) {
     const task = findTask(id);
     if (!task) return;
-    ui.detail = { id, images: [...task.images], returnFocus: document.activeElement };
+    const docked = isSplit();
+    if (ui.detail && els.detailDialog.open) {
+      if (ui.detail.id === id) { els.detailText.focus(); return; }
+      // 데스크톱 화면의 오른쪽 패널에서 다른 할 일을 고르면, 보던 것을 먼저 저장합니다.
+      if (!saveDetail({ refocus: false })) return;
+    }
+    ui.detail = { id, base: task, images: [...task.images], returnFocus: document.activeElement };
     els.detailDone.checked = task.completed;
     els.detailText.value = task.text;
     els.detailCategory.value = task.category;
@@ -288,17 +434,27 @@
     // 더블클릭으로 열면 두 번째 클릭이 막 열린 창 안의 버튼을 누르게 됩니다. 잠깐 클릭을 막습니다.
     els.detailDialog.classList.add('is-opening');
     setTimeout(() => els.detailDialog.classList.remove('is-opening'), 350);
-    els.detailDialog.showModal();
+    // 넓은 데스크톱 화면에서는 오른쪽 패널에 붙여서(모달 아님) 목록을 보면서 고칠 수 있게 합니다.
+    const home = docked ? layoutEls.sidePanel : document.body;
+    if (els.detailDialog.parentNode !== home) home.append(els.detailDialog);
+    els.detailDialog.classList.toggle('is-docked', docked);
+    if (docked) els.detailDialog.show();
+    else els.detailDialog.showModal();
+    markSelected();
     autosizeNote();
     els.detailText.focus();
     els.detailText.setSelectionRange(els.detailText.value.length, els.detailText.value.length);
   }
 
-  /** 상세 창 저장. 내용이 비어 있으면 저장하지 않고 false */
-  function saveDetail() {
+  /**
+   * 상세 창 저장. 내용이 비어 있으면 저장하지 않고 false.
+   * 창을 연 뒤 사용자가 고친 칸만 반영합니다. 그래서 오른쪽 패널을 열어 둔 채 목록에서 완료 체크하거나
+   * 자동 재분류로 카테고리가 바뀌어도, 패널의 옛 값으로 덮어쓰지 않습니다.
+   */
+  function saveDetail({ refocus = true } = {}) {
     const d = ui.detail;
     const task = d && findTask(d.id);
-    if (!task) { closeDetail(); return true; }
+    if (!task) { closeDetail({ refocus }); return true; }
     const text = T.cleanText(els.detailText.value);
     if (!text) {
       shake(els.detailText);
@@ -306,25 +462,28 @@
       els.detailText.focus();
       return false;
     }
+    const base = d.base;
     const period = T.cleanPeriod(els.detailStart.value || null, els.detailDue.value || null);
     const repeat = period.start || period.due ? els.detailRepeat.value : 'none';
     if (els.detailRepeat.value !== 'none' && repeat === 'none') showToast('반복은 시작일이나 마감일이 있어야 해요');
-    let next = {
-      ...task,
+    const edited = {
       text,
       category: els.detailCategory.value,
       ...period,
       repeat,
       note: T.cleanNote(els.detailNote.value),
-      images: d.images,
     };
+    let next = { ...task };
+    for (const [key, value] of Object.entries(edited)) if (value !== base[key]) next[key] = value;
+    if (d.images.join() !== base.images.join()) next.images = d.images;
     const changed = ['text', 'category', 'start', 'due', 'repeat', 'note'].some((k) => next[k] !== task[k])
       || next.images.join() !== task.images.join();
     if (changed) next.updatedAt = new Date().toISOString();
 
-    const completion = withCompletion(next, els.detailDone.checked, state.history);
+    const completed = els.detailDone.checked !== base.completed ? els.detailDone.checked : task.completed;
+    const completion = withCompletion(next, completed, state.history);
     next = completion.task;
-    closeDetail();
+    closeDetail({ refocus });
     if (changed || next.completed !== task.completed) {
       let tasks = state.tasks.map((t) => (t.id === task.id ? next : t));
       const follow = next.completed && !task.completed ? T.nextOccurrence(next, tasks) : null;
@@ -335,11 +494,12 @@
     return true;
   }
 
-  function closeDetail() {
+  function closeDetail({ refocus = true } = {}) {
     const d = ui.detail;
     ui.detail = null;
     if (els.detailDialog.open) els.detailDialog.close();
-    if (d) focusTask(d.id) || d.returnFocus?.focus?.();
+    markSelected();
+    if (d && refocus) focusTask(d.id) || d.returnFocus?.focus?.();
   }
 
   function renderDetailMeta(task) {
@@ -434,17 +594,33 @@
     const focus = rememberFocus();
     const stats = T.computeStats(state.tasks, state.history, today);
     const view = state.settings.view;
+    // 데스크톱 화면(넓을 때)은 목록과 달력을 함께 보여 줍니다.
+    const split = isSplit();
 
     renderHeader(now);
     renderDashboard(stats, today);
     renderControls(stats);
-    els.listView.hidden = view !== 'list';
-    els.calendarView.hidden = view !== 'calendar';
-    els.sortWrap.hidden = view !== 'list';
-    if (view === 'list') renderLists(now, today, stats);
-    else renderCalendar(today);
+    els.listView.hidden = !split && view !== 'list';
+    els.calendarView.hidden = !split && view !== 'calendar';
+    els.sortWrap.hidden = !split && view !== 'list';
+    if (split || view === 'list') renderLists(now, today, stats);
+    if (split || view === 'calendar') renderCalendar(today);
+    // 추천받은 할 일이 지워졌거나 이미 다른 카테고리로 바뀌었으면 추천 바를 닫습니다.
+    if (ui.suggest) {
+      const t = findTask(ui.suggest.id);
+      if (!t || t.category !== ui.suggest.from) hideSuggestion();
+    }
+    // 오른쪽 패널에 열어 둔 할 일이 (다른 탭 등에서) 지워졌으면 패널을 닫습니다.
+    if (ui.detail && !findTask(ui.detail.id)) closeDetail({ refocus: false });
+    markSelected();
     restoreFocus(focus);
     ui.rendered = true;
+  }
+
+  /** 데스크톱 화면에서 오른쪽 패널에 열린 할 일을 목록에서 표시합니다. */
+  function markSelected() {
+    const id = ui.detail && els.detailDialog.classList.contains('is-docked') ? ui.detail.id : null;
+    for (const [taskId, entry] of nodes) entry.el.classList.toggle('is-selected', taskId === id);
   }
 
   function renderHeader(now) {
@@ -526,6 +702,19 @@
 
     els.remainingLabel.textContent = stats.remaining ? `남은 할 일 ${stats.remaining}개` : '남은 할 일 없음';
     els.clearDoneBtn.disabled = stats.done === 0;
+
+    // 목록 제목(원래 화면은 화면 낭독기용, 데스크톱 화면은 가운데 위에 보임)
+    const filterLabel = category === 'all' ? '전체' : categoryLabel(category);
+    els.listTitle.textContent = `${filterLabel} 할 일`;
+    const count = $('listCount');
+    if (count) count.textContent = category === 'all' ? stats.remaining : remainingBy[category];
+
+    // 분류 설정 버튼에 꺼짐/바로 적용 상태를 함께 보여 줍니다.
+    const cls = state.settings.classify;
+    els.classifyState.hidden = cls.enabled && cls.mode === 'suggest';
+    els.classifyState.textContent = !cls.enabled ? '꺼짐' : '바로 적용';
+    els.classifyBtn.classList.toggle('is-off', !cls.enabled);
+    els.reclassBtn.disabled = state.tasks.length === 0;
   }
 
   // ---------- 목록 ----------
@@ -691,7 +880,7 @@
   function renderCalendar(today) {
     const { category } = state.settings;
     const tasks = state.tasks.filter((t) => T.matchesFilter(t, { category, query: ui.query }));
-    const maxLanes = NARROW.matches ? 2 : 3;
+    const maxLanes = NARROW.matches || isSplit() ? 2 : 3; // 오른쪽 패널의 달력은 폭이 휴대폰과 비슷
     els.calTitle.textContent = `${ui.calYear}년 ${ui.calMonth + 1}월`;
     els.calGrid.style.setProperty('--lanes', maxLanes);
 
@@ -778,6 +967,13 @@
     if (parsed.repeat) chips.push(['cat', `반복 · ${T.REPEATS.find((r) => r.id === parsed.repeat).label}`]);
     if (parsed.start) chips.push(['due', `기간 · ${T.formatPeriod(parsed.start, parsed.due)}`]);
     else if (parsed.due) chips.push(['due', `마감 · ${T.formatShortDate(parsed.due)}`]);
+    // 자동 분류 미리보기: 입력하는 동안 고른 카테고리와 다르게 분류되면 미리 알려 줍니다.
+    const cls = state.settings.classify;
+    const guess = !parsed.category && cls.enabled && parsed.text ? T.suggestCategory(parsed.text, els.catSelect.value, cls) : null;
+    if (guess) {
+      const verb = cls.mode === 'auto' && !ui.catTouched ? '자동 분류' : '추천';
+      chips.push([`suggest cat-${guess.category}`, `${verb} · ${categoryLabel(guess.category)} (${guess.evidence.join(', ')})`]);
+    }
     els.parsePreview.replaceChildren(...chips.map(([kind, label]) => el('span', { className: `parsed parsed-${kind}` }, label)));
     els.catSelect.classList.toggle('is-overridden', Boolean(parsed.category));
     els.startInput.closest('.field').classList.toggle('is-overridden', Boolean(parsed.due));
@@ -1033,11 +1229,11 @@
       }
     }
     store.backup(state);
-    if (choice === 'merge') {
-      commit(S.mergeStates(state, incoming), { undoLabel: `${incoming.tasks.length}개를 합쳤어요` });
-    } else {
-      commit({ ...state, tasks: incoming.tasks, history: incoming.history }, { undoLabel: `${incoming.tasks.length}개로 바꿨어요` });
-    }
+    // 분류 설정(내 키워드 등)도 함께 옮깁니다. 규칙은 storage.js의 applyImport 참고.
+    hideSuggestion();
+    commit(S.applyImport(state, parsed, choice), {
+      undoLabel: choice === 'merge' ? `${incoming.tasks.length}개를 합쳤어요` : `${incoming.tasks.length}개로 바꿨어요`,
+    });
   }
 
   /** 어떤 할 일(백업 포함)에서도 쓰지 않는 사진을 정리합니다. 시작할 때 한 번 실행합니다. */
@@ -1050,6 +1246,285 @@
     try {
       await IMG.cleanup(used);
     } catch { /* 정리는 다음에 다시 시도 */ }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 자동 재분류: 지금 목록에서 카테고리가 바뀔 항목을 미리 보여 주고, 고른 것만 바꿉니다.
+  // ---------------------------------------------------------------------------
+
+  function openReclassify() {
+    hideSuggestion();
+    els.reclassIncludeDone.checked = false;
+    buildReclassPlan();
+    els.reclassDialog.returnValue = '';
+    els.reclassDialog.showModal();
+    (els.reclassList.querySelector('input') || els.reclassDialog.querySelector('button[value="cancel"]')).focus();
+  }
+
+  function buildReclassPlan() {
+    const includeDone = els.reclassIncludeDone.checked;
+    ui.reclassPlan = T.planReclassify(state.tasks, state.settings.classify, { includeDone });
+    const considered = state.tasks.filter((t) => includeDone || !t.completed).length;
+    const plan = ui.reclassPlan;
+    els.reclassSummary.textContent = plan.length
+      ? `할 일 ${considered}개를 키워드로 다시 살펴봤어요. ${plan.length}개는 카테고리를 바꾸는 게 좋아 보여요. 바꿀 항목만 골라 주세요.`
+      : `할 일 ${considered}개를 키워드로 다시 살펴봤어요.`;
+    els.reclassEmpty.hidden = plan.length > 0;
+    els.reclassList.hidden = plan.length === 0;
+    els.reclassList.replaceChildren(...plan.map((p) => el('li', { className: 'reclass-item' },
+      el('label', { className: 'reclass-label' },
+        el('input', { type: 'checkbox', checked: true, dataset: { id: p.id }, 'aria-label': `"${p.text}"${j(p.text, '을/를')} ${categoryLabel(p.from)}에서 ${categoryLabel(p.to)}${j(categoryLabel(p.to), '으로/로')}` }),
+        el('span', { className: 'reclass-body' },
+          el('span', { className: 'reclass-text' }, p.text, p.completed ? el('small', { className: 'reclass-done' }, '완료') : null),
+          el('span', { className: 'reclass-move' },
+            el('span', { className: `tag cat-${p.from}` }, el('i', { className: 'dot' }), categoryLabel(p.from)),
+            el('span', { className: 'reclass-arrow', 'aria-hidden': 'true' }, '→'),
+            el('span', { className: `tag cat-${p.to}` }, el('i', { className: 'dot' }), categoryLabel(p.to)),
+            el('span', { className: 'reclass-why' }, `근거: ${p.evidence.join(', ')} · 확신 ${Math.round(p.confidence * 100)}%`)))))));
+    updateReclassCount();
+  }
+
+  function selectedReclassIds() {
+    return [...els.reclassList.querySelectorAll('input:checked')].map((i) => i.dataset.id);
+  }
+
+  function updateReclassCount() {
+    const n = selectedReclassIds().length;
+    const total = ui.reclassPlan.length;
+    els.reclassApply.textContent = total ? (n ? `선택한 ${n}개 바꾸기` : '바꿀 항목을 고르세요') : '바꿀 항목 없음';
+    els.reclassApply.disabled = n === 0;
+    els.reclassToggleAll.hidden = total < 2;
+    els.reclassToggleAll.textContent = n === total ? '모두 해제' : '모두 선택';
+  }
+
+  function onReclassClose() {
+    const plan = ui.reclassPlan;
+    ui.reclassPlan = [];
+    if (els.reclassDialog.returnValue !== 'apply') return;
+    const ids = new Set(selectedReclassIds());
+    // 미리 본 뒤에 (다른 탭 등에서) 이미 바뀐 항목은 건너뜁니다.
+    const changes = plan.filter((p) => ids.has(p.id) && findTask(p.id)?.category === p.from).map((p) => ({ id: p.id, to: p.to }));
+    if (!changes.length) return;
+    commit({ ...state, tasks: T.applyCategoryChanges(state.tasks, changes) }, {
+      undoLabel: `할 일 ${changes.length}개의 카테고리를 바꿨어요`,
+      announce: `할 일 ${changes.length}개의 카테고리를 바꿨어요. 되돌리려면 Ctrl+Z`,
+    });
+  }
+
+  function bindReclassify() {
+    els.reclassIncludeDone.addEventListener('change', buildReclassPlan);
+    els.reclassList.addEventListener('change', updateReclassCount);
+    els.reclassToggleAll.addEventListener('click', () => {
+      const boxes = [...els.reclassList.querySelectorAll('input')];
+      const check = boxes.some((b) => !b.checked);
+      for (const b of boxes) b.checked = check;
+      updateReclassCount();
+    });
+    els.reclassDialog.addEventListener('close', onReclassClose);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 분류 설정: 켜기/끄기, 동작 방식, 확신 기준, 학습, 내 키워드, 시험해 보기
+  // 바꾸는 즉시 저장합니다(닫기 버튼은 그냥 닫기).
+  // ---------------------------------------------------------------------------
+
+  const kwUI = {}; // 카테고리 id → { list, input, count }
+
+  function buildClassifySettings() {
+    els.clsThreshold.min = T.CLASSIFY_THRESHOLD.min;
+    els.clsThreshold.max = T.CLASSIFY_THRESHOLD.max;
+    els.clsThreshold.step = T.CLASSIFY_THRESHOLD.step;
+    els.clsCustom.replaceChildren(...T.CATEGORIES.map((c) => {
+      const list = el('ul', { className: 'kw-chips', 'aria-label': `${c.label} 내 키워드` });
+      const count = el('span', { className: 'kw-count' });
+      const input = el('input', {
+        type: 'text', maxLength: T.MAX_KEYWORD, className: 'kw-input', placeholder: '단어 추가 (쉼표로 여러 개)',
+        'aria-label': `${c.label}에 넣을 단어`, autocomplete: 'off',
+      });
+      kwUI[c.id] = { list, input, count };
+      return el('div', { className: `kw-group cat-${c.id}` },
+        el('div', { className: 'kw-head' }, el('i', { className: 'dot' }), c.label, count),
+        list,
+        el('form', { className: 'kw-add', dataset: { category: c.id } }, input,
+          el('button', { type: 'submit', className: 'btn small' }, '추가')));
+    }));
+
+    const builtin = T.builtinKeywords();
+    els.clsBuiltin.replaceChildren(...T.CATEGORIES.map((c) => el('div', { className: `kw-builtin cat-${c.id}` },
+      el('strong', {}, el('i', { className: 'dot' }), `${c.label} (${builtin[c.id].length})`),
+      el('p', {}, ...builtin[c.id].flatMap((k, i) => [i ? ' · ' : '', el('span', { className: `kw-w${k.weight}` }, k.word)])))));
+  }
+
+  function openClassifySettings() {
+    hideSuggestion();
+    ui.clsUndo = null;
+    els.clsMsg.textContent = '';
+    renderClassifySettings();
+    els.classifyDialog.showModal();
+  }
+
+  function renderClassifySettings() {
+    const cls = state.settings.classify;
+    els.clsEnabled.checked = cls.enabled;
+    for (const r of modeRadios) {
+      r.checked = r.value === cls.mode;
+      r.disabled = !cls.enabled;
+    }
+    els.clsLearn.disabled = !cls.enabled;
+    els.classifyDialog.classList.toggle('is-off', !cls.enabled);
+    els.clsThreshold.value = cls.threshold;
+    els.clsThresholdOut.textContent = `${cls.threshold}%`;
+    els.clsLearn.checked = cls.learn;
+    for (const c of T.CATEGORIES) {
+      const ui2 = kwUI[c.id];
+      const words = cls.custom[c.id];
+      ui2.count.textContent = words.length ? `${words.length}개` : '';
+      ui2.list.replaceChildren(...(words.length ? words.map((w) => el('li', { className: 'kw-chip' },
+        el('span', {}, w),
+        el('button', { type: 'button', className: 'kw-remove', dataset: { word: w, category: c.id }, 'aria-label': `'${w}' 지우기`, title: '지우기' }, icon('close'))))
+        : [el('li', { className: 'kw-empty' }, '아직 없어요')]));
+    }
+    els.clsUndo.hidden = !ui.clsUndo;
+    renderClassifyTry();
+  }
+
+  function renderClassifyTry() {
+    const raw = els.clsTry.value.trim();
+    const cls = state.settings.classify;
+    if (!raw) {
+      els.clsTryResult.replaceChildren(el('span', { className: 'muted' }, '문장을 적으면 어떻게 분류되는지 바로 보여 줘요.'));
+      return;
+    }
+    const parsed = T.parseQuickAdd(raw);
+    if (parsed.category) {
+      els.clsTryResult.replaceChildren(el('span', { className: `tag cat-${parsed.category}` }, el('i', { className: 'dot' }), categoryLabel(parsed.category)),
+        ' 직접 적은 태그가 항상 우선해요.');
+      return;
+    }
+    const r = T.classifyText(parsed.text, cls);
+    const pct = Math.round(r.confidence * 100);
+    if (!r.category) {
+      els.clsTryResult.replaceChildren(r.confidence
+        ? '두 카테고리 단어가 비슷하게 섞여 있어서 추천하지 않아요.'
+        : '알맞은 키워드를 찾지 못했어요. 고른 카테고리 그대로 추가돼요.');
+      return;
+    }
+    const ok = pct >= cls.threshold;
+    els.clsTryResult.replaceChildren(
+      el('span', { className: `tag cat-${r.category}` }, el('i', { className: 'dot' }), categoryLabel(r.category)),
+      ` 확신 ${pct}% · 근거: ${r.evidence.join(', ')}`,
+      ok ? '' : el('span', { className: 'muted' }, ` — 기준(${cls.threshold}%)보다 낮아서 추천하지 않아요`));
+  }
+
+  /** 분류 설정을 바꾸고 저장합니다. */
+  function setClassify(classify, message) {
+    // 학습·가져오기 되돌리기가 남아 있으면, 지금 바꾼 설정을 덮어쓰지 않도록 없앱니다.
+    if (undo?.snapshot.classify) { undo = null; els.toastUndo.hidden = true; }
+    state = { ...state, settings: { ...state.settings, classify } };
+    persist();
+    render();
+    renderParsePreview();
+    if (els.classifyDialog.open) renderClassifySettings();
+    if (message !== undefined) els.clsMsg.textContent = message;
+  }
+
+  function addCustomKeywords(category, text) {
+    let cls = state.settings.classify;
+    const words = text.split(/[,，]/).map((w) => w.trim()).filter(Boolean);
+    if (!words.length) return false;
+    const notes = [];
+    for (const word of words) {
+      const r = T.addKeyword(cls, word, category);
+      cls = r.classify;
+      const label = categoryLabel(category);
+      if (r.status === 'added') notes.push(`'${r.word}'${j(r.word, '을/를')} ${label} 키워드에 넣었어요.`);
+      else if (r.status === 'moved') notes.push(`'${r.word}'${j(r.word, '을/를')} ${categoryLabel(r.movedFrom)}에서 ${label}${j(label, '으로/로')} 옮겼어요.`);
+      else if (r.status === 'exists') notes.push(`'${r.word}'${j(r.word, '은/는')} 이미 ${label} 키워드예요.`);
+      else if (r.status === 'full') notes.push(`카테고리마다 ${T.MAX_CUSTOM_KEYWORDS}개까지 넣을 수 있어요.`);
+      else notes.push(`단어는 1~${T.MAX_KEYWORD}자로 적어 주세요.`);
+    }
+    setClassify(cls, notes.join(' '));
+    return true;
+  }
+
+  function bindClassifySettings() {
+    els.clsEnabled.addEventListener('change', () => setClassify({ ...state.settings.classify, enabled: els.clsEnabled.checked },
+      els.clsEnabled.checked ? '자동 분류를 켰어요.' : '자동 분류를 껐어요. [자동 재분류]는 계속 쓸 수 있어요.'));
+    for (const r of modeRadios) {
+      r.addEventListener('change', () => {
+        if (r.checked) setClassify({ ...state.settings.classify, mode: r.value }, r.value === 'auto' ? '이제 알아서 바꾸고 되돌리기를 보여 줘요.' : '이제 바꾸기 전에 물어봐요.');
+      });
+    }
+    els.clsThreshold.addEventListener('input', () => {
+      els.clsThresholdOut.textContent = `${els.clsThreshold.value}%`;
+      setClassify({ ...state.settings.classify, threshold: Number(els.clsThreshold.value) });
+    });
+    els.clsLearn.addEventListener('change', () => setClassify({ ...state.settings.classify, learn: els.clsLearn.checked }));
+    els.clsTry.addEventListener('input', renderClassifyTry);
+
+    els.clsCustom.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const category = e.target.dataset.category;
+      const input = kwUI[category].input;
+      if (addCustomKeywords(category, input.value)) input.value = '';
+      input.focus();
+    });
+    els.clsCustom.addEventListener('click', (e) => {
+      const btn = e.target.closest('.kw-remove');
+      if (!btn) return;
+      const { word, category } = btn.dataset;
+      setClassify(T.removeKeyword(state.settings.classify, word, category), `'${word}'${j(word, '을/를')} 지웠어요.`);
+      kwUI[category].input.focus();
+    });
+
+    els.clsReset.addEventListener('click', () => {
+      const before = state.settings.classify;
+      if (JSON.stringify(before) === JSON.stringify(T.defaultClassify())) {
+        els.clsMsg.textContent = '이미 기본값이에요.';
+        return;
+      }
+      ui.clsUndo = before;
+      setClassify(T.defaultClassify(), '기본값으로 되돌렸어요. 내 키워드도 모두 지웠어요.');
+      els.clsUndo.focus();
+    });
+    els.clsUndo.addEventListener('click', () => {
+      const prev = ui.clsUndo;
+      ui.clsUndo = null;
+      if (prev) setClassify(prev, '설정을 되살렸어요.');
+      els.clsReset.focus();
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 데스크톱 화면 (06강, web_version/index.html)
+  // web_version은 <html data-layout="desktop">이고 같은 js·css를 그대로 불러옵니다.
+  // 넓은 화면(1200px 이상)에서는 목록(가운데)과 달력(오른쪽)을 함께 보여 주고,
+  // 할 일 상세를 모달 대신 오른쪽 패널에 엽니다. 노드를 옮겨 쓰기만 하므로 그리기·저장 코드는 같습니다.
+  // ---------------------------------------------------------------------------
+
+  const DESKTOP = document.documentElement.dataset.layout === 'desktop';
+  const WIDE = window.matchMedia('(min-width: 1200px)');
+  const layoutEls = { sidePanel: $('sidePanel'), sideCal: $('sideCal') };
+  const calendarHome = { parent: els.calendarView.parentNode, before: els.calendarView.nextElementSibling };
+
+  function isSplit() {
+    return DESKTOP && Boolean(layoutEls.sideCal) && WIDE.matches;
+  }
+
+  /** 지금 폭에 맞게 달력을 오른쪽 패널 ↔ 목록 카드 사이로 옮깁니다. */
+  function applyLayout() {
+    const split = isSplit();
+    document.documentElement.classList.toggle('is-split', split);
+    if (!layoutEls.sideCal) return;
+    if (split && els.calendarView.parentNode !== layoutEls.sideCal) layoutEls.sideCal.append(els.calendarView);
+    else if (!split && els.calendarView.parentNode !== calendarHome.parent) calendarHome.parent.insertBefore(els.calendarView, calendarHome.before);
+    // 열린 상세 창의 모양(패널 ↔ 모달)이 폭과 맞지 않게 되면 저장하고 닫습니다.
+    if (ui.detail && els.detailDialog.open && els.detailDialog.classList.contains('is-docked') !== split) saveDetail({ refocus: false });
+  }
+
+  /** 모달 대화상자가 열려 있는지 (오른쪽 패널에 붙은 상세 창은 빼고) */
+  function modalOpen() {
+    return [...document.querySelectorAll('dialog[open]')].some((d) => !d.classList.contains('is-docked'));
   }
 
   // ---------------------------------------------------------------------------
@@ -1108,11 +1583,33 @@
     });
     els.taskInput.addEventListener('input', renderParsePreview);
     els.taskInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && els.taskInput.value) {
+      if (e.key !== 'Escape') return;
+      if (els.taskInput.value) {
         els.taskInput.value = '';
         renderParsePreview();
+      } else if (ui.suggest) {
+        hideSuggestion(); // 입력창이 비어 있으면 Esc로 추천 바를 닫습니다(그대로 둠)
       }
     });
+    els.catSelect.addEventListener('change', () => {
+      ui.catTouched = true;
+      renderParsePreview();
+    });
+
+    // 자동 분류 (05강)
+    els.suggestAccept.addEventListener('click', acceptSuggestion);
+    els.suggestKeep.addEventListener('click', keepSuggestion);
+    els.suggestClose.addEventListener('click', hideSuggestion);
+    els.suggestBar.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        hideSuggestion();
+      }
+    });
+    els.reclassBtn.addEventListener('click', openReclassify);
+    els.classifyBtn.addEventListener('click', openClassifySettings);
+    bindReclassify();
+    bindClassifySettings();
 
     els.searchInput.addEventListener('input', () => {
       ui.query = els.searchInput.value;
@@ -1177,10 +1674,15 @@
       state = store.load().state;
       applyTheme();
       render();
+      if (els.classifyDialog.open) renderClassifySettings();
     });
 
     DARK_QUERY.addEventListener('change', render);
     NARROW.addEventListener('change', render);
+    WIDE.addEventListener('change', () => {
+      applyLayout();
+      render();
+    });
 
     // "3분 전" 같은 표시와 날짜 변경을 반영하기 위해 1분마다 다시 그립니다.
     setInterval(() => { if (!drag) render(); }, 60 * 1000);
@@ -1265,13 +1767,20 @@
       saveDetail();
     });
     // 닫기(X)와 Esc는 저장하고 닫고, '취소'만 바꾼 내용을 버립니다.
-    els.detailClose.addEventListener('click', saveDetail);
+    els.detailClose.addEventListener('click', () => saveDetail());
     els.detailDialog.addEventListener('cancel', (e) => {
       e.preventDefault();
       if (els.viewerDialog.open) return;
       saveDetail();
     });
-    els.detailCancel.addEventListener('click', closeDetail);
+    // 오른쪽 패널에 붙은(모달이 아닌) 상세 창은 cancel 이벤트가 없어서 Esc를 직접 받습니다.
+    els.detailDialog.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && els.detailDialog.classList.contains('is-docked')) {
+        e.preventDefault();
+        saveDetail();
+      }
+    });
+    els.detailCancel.addEventListener('click', () => closeDetail());
     els.detailDelete.addEventListener('click', () => {
       const id = ui.detail?.id;
       closeDetail();
@@ -1337,8 +1846,15 @@
   }
 
   function onGlobalKey(e) {
-    if (document.querySelector('dialog[open]')) return;
+    if (modalOpen()) return;
     const typing = isTyping(e.target);
+
+    // Alt+Enter: 방금 추가한 할 일의 카테고리 추천을 받아들입니다(입력창에 있어도 됨).
+    if (e.altKey && !e.ctrlKey && !e.metaKey && e.key === 'Enter' && ui.suggest) {
+      e.preventDefault();
+      acceptSuggestion();
+      return;
+    }
 
     if (e.altKey && !e.ctrlKey && !e.metaKey) {
       const actions = {
@@ -1372,7 +1888,9 @@
     } else if (e.key === '?') {
       e.preventDefault();
       els.helpDialog.showModal();
-    } else if (state.settings.view === 'calendar' && (e.key === 'PageUp' || e.key === 'PageDown')) {
+    } else if ((e.key === 'PageUp' || e.key === 'PageDown')
+      // 데스크톱 화면에서는 페이지 스크롤을 빼앗지 않도록 포커스가 오른쪽 달력에 있을 때만
+      && (isSplit() ? els.calendarView.contains(document.activeElement) : state.settings.view === 'calendar')) {
       e.preventDefault();
       shiftMonth(e.key === 'PageUp' ? -1 : 1);
     }
@@ -1391,7 +1909,9 @@
     for (const s of T.SORTS) els.sortSelect.append(el('option', { value: s.id }, s.label));
     if (state.settings.category !== 'all') els.catSelect.value = state.settings.category;
 
+    buildClassifySettings();
     applyTheme();
+    applyLayout();
     bindEvents();
     persist(); // 저장소를 쓸 수 있는지 확인하고, 정리된 데이터를 바로 저장합니다.
     render();
