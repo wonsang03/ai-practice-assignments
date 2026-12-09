@@ -101,10 +101,24 @@ class ParseTest(unittest.TestCase):
         self.assertEqual([x["name"] for x in r], ["두부 계란국", "계란말이"])
 
     def test_drops_recipes_without_name_or_steps(self):
-        body = {"recipes": [{"name": "", "steps": ["a"]}, {"name": "빈 순서", "steps": []}, {"name": "좋음", "steps": "썬다, 굽는다"}]}
+        body = {"recipes": [{"name": "", "steps": ["a"]}, {"name": "빈 순서", "steps": []}, {"name": "좋음", "steps": "썬다\n굽는다"}]}
         r = recipe.parse_recipes(json.dumps(body, ensure_ascii=False), [])
         self.assertEqual([x["name"] for x in r], ["좋음"])
         self.assertEqual(r[0]["steps"], ["썬다", "굽는다"])
+
+    def test_string_steps_split_by_line_not_comma(self):
+        """리뷰 B7: 조리 순서가 문자열로 와도 문장 속 쉼표에서 자르지 않는다. 앞 번호는 뗀다."""
+        cases = [
+            ("양파를 썰고, 기름에 볶는다\n소금으로 간한다", ["양파를 썰고, 기름에 볶는다", "소금으로 간한다"]),
+            ("1. 물을 끓인다\n2) 면을 넣는다\n- 3분 삶는다", ["물을 끓인다", "면을 넣는다", "3분 삶는다"]),
+            ("1. 물을 끓인다 2. 면을 넣는다 3. 건진다", ["물을 끓인다", "면을 넣는다", "건진다"]),
+            ("썬다, 굽는다", ["썬다, 굽는다"]),
+            (["1. 계란을 푼다", "1.5컵의 물을 붓는다", "2분간 끓인다"], ["계란을 푼다", "1.5컵의 물을 붓는다", "2분간 끓인다"]),
+        ]
+        for steps, expected in cases:
+            with self.subTest(steps=steps):
+                body = {"recipes": [{"name": "요리", "steps": steps}]}
+                self.assertEqual(recipe.parse_recipes(json.dumps(body, ensure_ascii=False), [])[0]["steps"], expected)
 
     def test_all_invalid_raises(self):
         with self.assertRaises(recipe.RecipeParseError):

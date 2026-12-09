@@ -98,6 +98,74 @@ class PrepareImageTest(unittest.TestCase):
         with self.assertRaises(vision.VisionError):
             vision.prepare_image(b"not an image", "image/png")
 
+    @staticmethod
+    def jpeg(size, orientation=None, noisy=False):
+        img = Image.new("RGB", size, (200, 30, 30))
+        if noisy:  # 사진처럼 압축이 잘 안 되는 무늬
+            img = Image.effect_noise(size, 80).convert("RGB")
+        buf = io.BytesIO()
+        kw = {}
+        if orientation:
+            exif = Image.Exif()
+            exif[vision.EXIF_ORIENTATION] = orientation
+            kw["exif"] = exif.tobytes()
+        img.save(buf, format="JPEG", quality=90, **kw)
+        return buf.getvalue()
+
+    def test_phone_photo_is_rotated_upright_when_downscaled(self):
+        """리뷰 B1: EXIF 회전(6 = 오른쪽으로 90°)을 적용한 뒤 줄여야 세로 사진이 눕지 않는다."""
+        out, mime = vision.prepare_image(self.jpeg((3000, 2000), orientation=6), "image/jpeg")
+        img = Image.open(io.BytesIO(out))
+        self.assertEqual(img.size, (1045, 1568))  # 세로로 바로 섬
+        self.assertEqual(img.getexif().get(vision.EXIF_ORIENTATION, 1), 1)
+
+    def test_small_rotated_photo_is_also_rotated(self):
+        out, _ = vision.prepare_image(self.jpeg((800, 600), orientation=6), "image/jpeg")
+        self.assertEqual(Image.open(io.BytesIO(out)).size, (600, 800))
+
+    def test_large_jpeg_uses_draft_but_keeps_exact_size(self):
+        """리뷰 P2: 큰 JPEG는 줄여서 풀지만(draft) 결과 긴 변은 정확히 MAX_SIDE."""
+        out, mime = vision.prepare_image(self.jpeg((4032, 3024)), "image/jpeg")
+        self.assertEqual(Image.open(io.BytesIO(out)).size, (1568, 1176))
+
+    def test_transparent_png_gets_white_background(self):
+        """리뷰 B6: 투명한 부분이 검게 되지 않는다."""
+        buf = io.BytesIO()
+        Image.new("RGBA", (2000, 1000), (0, 0, 0, 0)).save(buf, format="PNG")
+        out, _ = vision.prepare_image(buf.getvalue(), "image/png")
+        r, g, b = Image.open(io.BytesIO(out)).getpixel((10, 10))
+        self.assertGreater(min(r, g, b), 245)
+
+    def test_big_file_with_small_resolution_is_recompressed(self):
+        """리뷰 P1: 해상도는 작아도 파일이 크면(사진을 PNG로 저장) JPEG로 다시 저장해 보낸다."""
+        buf = io.BytesIO()
+        Image.effect_noise((1500, 1500), 80).convert("RGB").save(buf, format="PNG")
+        png = buf.getvalue()
+        self.assertGreater(len(png), vision.MAX_PASSTHROUGH_BYTES)
+        out, mime = vision.prepare_image(png, "image/png")
+        self.assertEqual(mime, "image/jpeg")
+        self.assertLess(len(out), len(png) // 2)
+        self.assertEqual(Image.open(io.BytesIO(out)).size, (1500, 1500))  # 해상도는 그대로
+
+
+class PrepareUploadTest(unittest.TestCase):
+    def test_preview_is_narrow_enough_for_streamlit(self):
+        """리뷰 B4: 미리보기는 폭 1400px 이하라 Streamlit이 재실행마다 다시 줄이지 않는다."""
+        sent, mime, preview = vision.prepare_upload(PrepareImageTest.jpeg((4032, 3024), orientation=6), "image/jpeg")
+        self.assertEqual(Image.open(io.BytesIO(sent)).size, (1176, 1568))
+        self.assertLessEqual(Image.open(io.BytesIO(preview)).width, vision.PREVIEW_MAX_WIDTH)
+        self.assertIs(preview, sent)  # 세로 사진은 이미 폭이 좁아 그대로 쓴다
+
+    def test_wide_photo_preview_is_shrunk(self):
+        sent, mime, preview = vision.prepare_upload(PrepareImageTest.jpeg((4032, 3024)), "image/jpeg")
+        self.assertEqual(Image.open(io.BytesIO(preview)).width, vision.PREVIEW_MAX_WIDTH)
+
+    def test_not_an_image(self):
+        """리뷰 B3: 확장자만 사진인 파일은 화면이 멈추지 않고 안내 문구(VisionError)로 끝난다."""
+        with self.assertRaises(vision.VisionError) as ctx:
+            vision.prepare_upload(b"this is not really a jpeg", "image/jpeg")
+        self.assertIn("이미지 파일을 열 수 없습니다", str(ctx.exception))
+
 
 class ParseTest(unittest.TestCase):
     def names(self, text):
@@ -163,6 +231,22 @@ class RecognizeTest(unittest.TestCase):
         for status, expect in [(401, "API 키"), (404, "VISION_MODEL"), (429, "한도"), (503, "서버")]:
             with self.subTest(status=status):
                 self.assert_error(FakeSession(FakeResponse(status, {"error": {"code": status, "message": FAKE_KEY}})), expect)
+
+    def test_error_kind_tells_what_to_do_next(self):
+        """화면이 다음 행동을 고를 수 있게 오류 종류를 붙인다(설정 문제 / 잠시 뒤 다시)."""
+        for status, kind in [(400, "config"), (401, "config"), (402, "config"), (404, "config"),
+                             (408, "temporary"), (429, "temporary"), (503, "temporary"), (418, "other")]:
+            with self.subTest(status=status):
+                with self.assertRaises(vision.VisionError) as ctx:
+                    vision.recognize_ingredients(png_bytes(), "image/png", CONFIG,
+                                                 session=FakeSession(FakeResponse(status, {})))
+                self.assertEqual(ctx.exception.kind, kind)
+        with self.assertRaises(vision.VisionError) as ctx:
+            vision.recognize_ingredients(png_bytes(), "image/png", CONFIG, session=FakeSession(error=requests.Timeout()))
+        self.assertEqual(ctx.exception.kind, "temporary")
+        with self.assertRaises(vision.VisionError) as ctx:
+            vision.prepare_image(b"not an image", "image/png")
+        self.assertEqual(ctx.exception.kind, "input")
 
     def test_error_inside_200(self):
         self.assert_error(FakeSession(FakeResponse(200, {"error": {"code": 429, "message": "rate"}})), "한도")

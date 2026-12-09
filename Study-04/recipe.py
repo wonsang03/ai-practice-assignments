@@ -31,7 +31,7 @@ class RecipeParseError(VisionError):
     """모델 답을 레시피로 해석하지 못함. 화면에서 원문을 접어서 보여 줄 수 있게 raw를 담는다."""
 
     def __init__(self, raw):
-        super().__init__("레시피 형식을 이해하지 못했습니다. 다시 생성해 주세요.")
+        super().__init__("레시피 형식을 이해하지 못했습니다. 다시 생성해 주세요.", "format")
         self.raw = raw
 
 
@@ -60,12 +60,17 @@ _PAREN = re.compile(r"\(.*?\)|\[.*?\]")
 _AMOUNT_WORDS = re.compile(r"\s+(약간|조금|적당량|적당히|소량|한\s?줌|한\s?꼬집|취향껏)$")
 
 
-def _base_key(item):
-    """'계란 2개', '대파(1/2대)', '소금 약간' → 재료 이름만 남긴 비교용 키."""
+def base_name(item):
+    """'계란 2개', '대파(1/2대)', '소금 약간' → '계란', '대파', '소금'. 양을 떼고 재료 이름만 남긴다."""
     s = _PAREN.sub(" ", str(item))
     s = re.split(r"\d", s, maxsplit=1)[0]  # 첫 숫자부터는 양으로 본다
-    s = _AMOUNT_WORDS.sub("", s.strip())
-    return _key(s) or _key(item)
+    s = _AMOUNT_WORDS.sub("", s.strip()).strip()
+    return s or str(item).strip()
+
+
+def _base_key(item):
+    """재료 이름만 남긴 비교용 키(띄어쓰기·대소문자 무시)."""
+    return _key(base_name(item))
 
 
 def clean_ingredients(names):
@@ -95,11 +100,29 @@ def build_payload(ingredients, options, model):
 
 
 def _as_list(value):
+    """재료 목록. 문자열로 오면 줄바꿈·쉼표로 나눈다."""
     if isinstance(value, list):
         return [str(v).strip() for v in value if str(v).strip()]
     if isinstance(value, str) and value.strip():
         return [p.strip() for p in value.replace("\n", ",").split(",") if p.strip()]
     return []
+
+
+_STEP_MARK = re.compile(r"^\s*(?:\d+[.)]|[-*•·])\s+")  # 줄 앞의 "1. ", "2) ", "- " (화면이 번호를 따로 붙인다)
+_INLINE_NUM = re.compile(r"(?:^|\s)\d+[.)]\s+")  # 한 줄에 "1. 썬다 2. 굽는다"처럼 이어 쓴 번호
+
+
+def _as_steps(value):
+    """조리 순서. 문자열로 오면 줄 단위로만 나눈다(문장 속 쉼표에서 자르지 않는다). 앞 번호는 뗀다."""
+    if isinstance(value, list):
+        items = [str(v) for v in value]
+    elif isinstance(value, str):
+        items = value.splitlines()
+        if len(items) == 1 and len(_INLINE_NUM.findall(value)) >= 2:
+            items = _INLINE_NUM.split(value)
+    else:
+        return []
+    return [s for s in (_STEP_MARK.sub("", x).strip() for x in items) if s]
 
 
 def _minutes(value):
@@ -126,7 +149,7 @@ def parse_recipes(text, have, limit=MAX_RECIPES):
         if not isinstance(r, dict):
             continue
         name = str(r.get("name") or "").strip()
-        steps = _as_list(r.get("steps"))
+        steps = _as_steps(r.get("steps"))
         if not name or not steps or _key(name) in names_seen:  # 같은 요리가 두 번 오면 하나만
             continue
         names_seen.add(_key(name))
@@ -157,7 +180,7 @@ def generate_recipes(ingredients, options, config, session=requests):
     """재료와 조건으로 레시피를 만든다. 실패하면 VisionError(또는 RecipeParseError)를 던진다."""
     names = clean_ingredients(ingredients)
     if not names:
-        raise VisionError("재료를 하나 이상 입력해 주세요.")
+        raise VisionError("재료를 하나 이상 입력해 주세요.", "input")
     opt = options.normalized()
     text = chat(build_payload(names, opt, config.text_model), config, "TEXT_MODEL", session)
     return parse_recipes(text, names, limit=opt.count)

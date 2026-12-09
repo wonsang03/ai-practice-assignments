@@ -30,7 +30,15 @@ PROMPT = """이 사진은 냉장고 내부 사진입니다. 사진에 보이는 
 
 
 class VisionError(Exception):
-    """사용자에게 그대로 보여 줘도 되는 오류 (API 키를 포함하지 않는다)."""
+    """사용자에게 그대로 보여 줘도 되는 오류 (API 키를 포함하지 않는다).
+
+    kind는 화면이 "다음에 무엇을 하면 되는지"를 고르는 데 쓴다.
+    config(설정 문제: 키·모델·크레딧) / temporary(잠시 뒤 다시) / format(모델 답 형식) / input(사진·재료 입력) / other
+    """
+
+    def __init__(self, message, kind="other"):
+        super().__init__(message)
+        self.kind = kind
 
 
 @dataclass
@@ -57,21 +65,71 @@ def load_config(env_path=None):
 
 
 # ───── 이미지 준비 ─────
-def prepare_image(data, mime, max_side=MAX_SIDE):
-    """긴 변이 max_side보다 크면 JPEG로 줄인다. (bytes, mime)을 돌려준다."""
+EXIF_ORIENTATION = 0x0112
+JPEG_QUALITY = 85
+MAX_PASSTHROUGH_BYTES = 1_000_000  # 해상도가 작아도 이보다 큰 파일(예: 사진을 PNG로 저장)은 JPEG로 다시 저장해 보낸다
+PREVIEW_MAX_WIDTH = 1400  # Streamlit st.image는 폭 1460px보다 큰 사진을 재실행마다 다시 줄이므로 미리 줄여 둔다
+
+
+def _open_image(data, draft_side=None):
+    """사진을 연다. 큰 JPEG는 draft로 1/2·1/4 크기로 바로 풀어 디코딩 시간을 아낀다."""
     from PIL import Image
 
     try:
         img = Image.open(io.BytesIO(data))
+        if draft_side and img.format == "JPEG" and max(img.size) > draft_side:
+            ratio = draft_side / max(img.size)  # 결과가 목표 크기보다 작아지지 않는 범위에서만 줄여 푼다
+            img.draft("RGB", (int(img.width * ratio) + 1, int(img.height * ratio) + 1))
         img.load()
-    except Exception as e:
-        raise VisionError("이미지 파일을 열 수 없습니다. JPG·PNG·WEBP 사진인지 확인해 주세요.") from e
-    if max(img.size) <= max_side:
-        return data, mime
-    img.thumbnail((max_side, max_side))
+        return img
+    except Exception as e:  # 사진이 아니거나 깨진 파일, 너무 큰 사진(DecompressionBomb)
+        raise VisionError("이미지 파일을 열 수 없습니다. JPG·PNG·WEBP 사진인지 확인해 주세요.", "input") from e
+
+
+def _to_jpeg(img):
+    """투명한 부분은 흰 배경으로 채워(그냥 RGB로 바꾸면 검게 됨) JPEG 바이트로 만든다."""
+    from PIL import Image
+
+    if img.mode in ("RGBA", "LA", "PA") or (img.mode == "P" and "transparency" in img.info):
+        rgba = img.convert("RGBA")
+        img = Image.new("RGB", rgba.size, (255, 255, 255))
+        img.paste(rgba, mask=rgba.getchannel("A"))
     buf = io.BytesIO()
-    img.convert("RGB").save(buf, format="JPEG", quality=85)
-    return buf.getvalue(), "image/jpeg"
+    img.convert("RGB").save(buf, format="JPEG", quality=JPEG_QUALITY)
+    return buf.getvalue()
+
+
+def prepare_image(data, mime, max_side=MAX_SIDE):
+    """AI에게 보낼 사진을 준비한다. (bytes, mime)을 돌려준다.
+
+    - 휴대폰 사진의 EXIF 회전을 적용해 바로 세운다(안 하면 줄일 때 회전 정보가 사라져 옆으로 눕는다).
+    - 긴 변이 max_side보다 크면 줄이고, 해상도가 작아도 파일이 크면 JPEG로 다시 저장한다.
+    - 이미 작고 바로 서 있는 사진은 그대로 보낸다.
+    """
+    from PIL import ImageOps
+
+    img = _open_image(data, draft_side=max_side)
+    rotated = img.getexif().get(EXIF_ORIENTATION, 1) not in (0, 1)
+    if max(img.size) <= max_side and not rotated and len(data) <= MAX_PASSTHROUGH_BYTES:
+        return data, mime
+    img = ImageOps.exif_transpose(img)
+    img.thumbnail((max_side, max_side))
+    return _to_jpeg(img), "image/jpeg"
+
+
+def make_preview(data, max_width=PREVIEW_MAX_WIDTH):
+    """prepare_image 결과로 화면 미리보기용 사진을 만든다(폭 max_width 이하 JPEG). 작으면 그대로."""
+    img = _open_image(data)
+    if img.width <= max_width and img.format == "JPEG":
+        return data
+    img.thumbnail((max_width, max_width * 10))
+    return _to_jpeg(img)
+
+
+def prepare_upload(data, mime):
+    """올린 파일을 한 번만 처리해 (보낼 바이트, mime, 미리보기 바이트)를 돌려준다. 사진이 아니면 VisionError."""
+    sent, sent_mime = prepare_image(data, mime)
+    return sent, sent_mime, make_preview(sent)
 
 
 def to_data_url(data, mime):
@@ -176,6 +234,15 @@ _STATUS_MESSAGES = {
 }
 
 
+def _error_kind(code):
+    """상태 코드 → 사용자가 할 일의 종류. 400~404는 설정 문제, 408·429·5xx는 잠시 뒤 다시."""
+    if code in (400, 401, 402, 403, 404):
+        return "config"
+    if code in (408, 429) or (isinstance(code, int) and code >= 500):
+        return "temporary"
+    return "other"
+
+
 def _scrub(message, api_key):
     return message.replace(api_key, "***") if api_key else message
 
@@ -183,16 +250,17 @@ def _scrub(message, api_key):
 def chat(payload, config, model_var="VISION_MODEL", session=requests):
     """chat completions를 호출해 모델이 쓴 글자를 돌려준다. 실패하면 VisionError(키 미포함)를 던진다."""
     if not config.api_key:
-        raise VisionError("API 키가 없습니다. .env 파일에 BAZE_API_KEY를 넣어 주세요.")
+        raise VisionError("API 키가 없습니다. .env 파일에 BAZE_API_KEY를 넣어 주세요.", "config")
     url = config.base_url.rstrip("/") + CHAT_PATH
     headers = {"Authorization": f"Bearer {config.api_key}", "Content-Type": "application/json"}
 
     try:
         res = session.post(url, headers=headers, json=payload, timeout=TIMEOUT_SECONDS)
     except requests.Timeout:
-        raise VisionError("응답 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.") from None
+        raise VisionError("응답 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.", "temporary") from None
     except requests.RequestException:
-        raise VisionError("BAZE API에 연결하지 못했습니다. 인터넷 연결과 .env의 BAZE_BASE_URL을 확인해 주세요.") from None
+        raise VisionError("BAZE API에 연결하지 못했습니다. 인터넷 연결과 .env의 BAZE_BASE_URL을 확인해 주세요.",
+                          "temporary") from None
 
     try:
         body = res.json()
@@ -207,20 +275,22 @@ def chat(payload, config, model_var="VISION_MODEL", session=requests):
         msg = _STATUS_MESSAGES.get(code)
         if msg:
             msg = msg.format(model_var=model_var)
+        elif isinstance(code, int) and code >= 500:
+            msg = "BAZE 서버에 문제가 있습니다. 잠시 후 다시 시도해 주세요."
         else:
-            msg = "BAZE 서버에 문제가 있습니다. 잠시 후 다시 시도해 주세요." if isinstance(code, int) and code >= 500                 else f"요청에 실패했습니다(코드 {code})."
-        raise VisionError(_scrub(msg, config.api_key))
+            msg = f"요청에 실패했습니다(코드 {code})."
+        raise VisionError(_scrub(msg, config.api_key), _error_kind(code))
 
     try:
         return _message_text(body)
     except (KeyError, IndexError, TypeError, AttributeError):
-        raise VisionError("모델의 응답 형식을 이해하지 못했습니다. 다시 시도해 주세요.") from None
+        raise VisionError("모델의 응답 형식을 이해하지 못했습니다. 다시 시도해 주세요.", "format") from None
 
 
 def recognize_ingredients(image_bytes, mime, config, session=requests):
     """사진에서 재료 목록을 인식한다. 실패하면 VisionError를 던진다."""
     if not config.api_key:
-        raise VisionError("API 키가 없습니다. .env 파일에 BAZE_API_KEY를 넣어 주세요.")
+        raise VisionError("API 키가 없습니다. .env 파일에 BAZE_API_KEY를 넣어 주세요.", "config")
     image_bytes, mime = prepare_image(image_bytes, mime)
     _, _, payload = build_request(image_bytes, mime, config.vision_model, config.api_key, config.base_url)
     return parse_ingredients(chat(payload, config, "VISION_MODEL", session))

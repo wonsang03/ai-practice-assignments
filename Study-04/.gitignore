@@ -14,6 +14,12 @@ env/
 # 테스트용으로 넣어 본 사진
 samples/
 
+# 3단계 회원·저장 레시피(개인 데이터) — 비밀번호 해시도 들어 있으므로 올리지 않는다
+data/
+
+# backup.py로 만든 백업(폴더 통째 복사본)
+backup/
+
 # Editors and OS
 .vscode/
 .idea/
